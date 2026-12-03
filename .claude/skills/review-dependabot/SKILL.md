@@ -200,12 +200,6 @@ gh api repos/$O/$R/compare/$OLD_SHA...$NEW_SHA -H 'Accept: application/vnd.githu
 - 変わった全パッケージについて、手順 4 で中身を取得・照合した (中身を確認していないパッケージが 1 つでもあれば実行しない)
 - 読んでいない範囲が無い。少なくとも install hook と lifecycle script は全部読んだ
 
-実行はコンテナの中で行う。`env -i` は環境変数と `~` の展開を変えるだけで、絶対パスでの `~/.config/gh/hosts.yml` や SSH 鍵の読み出しは止められないので、認証情報の分離にならない。
-
-- install: `docker run --rm -v "$WT":/w -w /w <image> <install コマンド>`。`$HOME` とリポジトリ本体の `.git` はマウントしない。image は CI workflow や `.ruby-version` / `.node-version` に合わせる。worktree の `.git` はホストのパスを指すので、`git ls-files` を使う gemspec はコンテナの中では動かない
-- テスト: 同じ要領で `--network none` を付けて実行する
-- コンテナが使えなければ、この手順は実行せず、その旨をコメントに書く
-
 github_actions は action をローカルで実行できないので、この手順を飛ばし、その旨をコメントに書く。
 
 手順:
