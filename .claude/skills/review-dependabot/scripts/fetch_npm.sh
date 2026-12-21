@@ -11,15 +11,16 @@ URL=$(jq -r '.dist.tarball // empty' "$W/meta.json"); INTEG=$(jq -r '.dist.integ
 [ -n "$URL" ] && [ -n "$INTEG" ] || { echo "FETCH FAILED meta"; exit 3; }
 curl -fsSL --proto '=https' --max-filesize 104857600 -o "$W/pkg.tgz" "$URL" || { echo "FETCH FAILED tarball"; exit 3; }
 CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
+# 各 lock_integrity_* は、<pkg>@<ver> に当たったエントリごとに integrity を 1 行で出す (integrity が無いエントリは -)
 lock_integrity_npm() {
   # 入れ子の node_modules にある版も拾うため、パスではなく版で引く
-  jq -r --arg k "node_modules/$PKG" --arg v "$VER" '[.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | .value.integrity] | first // empty' "$HL" 2>/dev/null
+  jq -r --arg k "node_modules/$PKG" --arg v "$VER" '.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | .value.integrity // "-"' "$HL" 2>/dev/null
 }
 
-# yarn v1: ヘッダ行の spec 一覧に <pkg>@<range> があり、version が一致するブロックの integrity
+# yarn v1: ヘッダ行 (a@^1, "b@^2":) の spec に <pkg>@<range> があり、version が一致するブロック
 lock_integrity_yarn1() {
   PKG=$PKG VER=$VER awk '
-    function flush() { if (hit && ver == v && integ != "") { print integ; found = 1; exit } hit = 0; ver = ""; integ = "" }
+    function flush() { if (hit && ver == v) print (integ == "" ? "-" : integ); hit = 0; ver = ""; integ = "" }
     BEGIN { p = ENVIRON["PKG"]; v = ENVIRON["VER"] }
     /^[^ #].*:$/ {
       flush()
@@ -34,18 +35,20 @@ lock_integrity_yarn1() {
     }
     /^$/ { flush(); next }
     /^  version / { ver = $2; gsub(/"/, "", ver); next }
-    /^  integrity / { integ = $2; next }
-    END { if (!found) flush() }
+    /^  integrity / { integ = $0; sub(/^  integrity +/, "", integ); gsub(/"/, "", integ); next }
+    END { flush() }
   ' "$HL"
 }
 
 # pnpm: packages: 節の <pkg>@<ver> (v9) または /<pkg>@<ver> (v6)。peer 依存の接尾辞 (...) は除く
 lock_integrity_pnpm() {
   PKG=$PKG VER=$VER awk '
+    function flush() { if (hit && !done) print "-"; hit = 0; done = 0 }
     BEGIN { want = ENVIRON["PKG"] "@" ENVIRON["VER"] }
-    /^[^ #]/ { sec = $0; hit = 0; next }
+    /^[^ #]/ { flush(); sec = $0; next }
     sec != "packages:" { next }
     /^  [^ ].*:$/ {
+      flush()
       k = $0; sub(/^  /, "", k); sub(/:$/, "", k); gsub(/["'"'"']/, "", k)
       sub(/^\//, "", k); sub(/\(.*$/, "", k)
       hit = (k == want)
@@ -54,26 +57,36 @@ lock_integrity_pnpm() {
     hit && /^    resolution:/ {
       if (match($0, /integrity: *[^, }]+/)) {
         i = substr($0, RSTART, RLENGTH); sub(/^integrity: */, "", i); gsub(/["'"'"']/, "", i)
-        print i; exit
+        print i; done = 1
       }
     }
+    END { flush() }
   ' "$HL"
 }
 
-LOCK=""; NO_HASH_MSG="NOT FOUND in lockfile"
+LOCKS=""; NO_HASH_MSG="NOT FOUND in lockfile"
 if jq -e '.packages' "$HL" >/dev/null 2>&1; then
-  LOCK=$(lock_integrity_npm)
+  LOCKS=$(lock_integrity_npm)
 elif grep -q '^__metadata:' "$HL"; then
   NO_HASH_MSG="NO TARBALL HASH in lockfile (yarn berry)"
 elif grep -q '^lockfileVersion:' "$HL"; then
-  LOCK=$(lock_integrity_pnpm)
+  LOCKS=$(lock_integrity_pnpm)
 elif grep -q '^# yarn lockfile v1' "$HL"; then
-  LOCK=$(lock_integrity_yarn1)
+  LOCKS=$(lock_integrity_yarn1)
 fi
 [ "$CALC" = "$INTEG" ] || { echo "MISMATCH registry"; exit 1; }
+
+# 当たったエントリのどれか 1 つでも違えば不一致。sha512 が無いエントリ (sha1- のみ、integrity 無し) は比べられない
 NOT_FOUND=0
-if [ -z "$LOCK" ]; then echo "$NO_HASH_MSG"; NOT_FOUND=1
-elif [ "$CALC" != "$LOCK" ]; then echo "MISMATCH lockfile"; exit 1; fi
+if [ -z "$LOCKS" ]; then echo "$NO_HASH_MSG"; NOT_FOUND=1; else
+  while IFS= read -r line; do
+    h=""
+    for t in $line; do case $t in sha512-*) h=$t ;; esac; done
+    if [ -z "$h" ]; then NOT_FOUND=1; NO_HASH_MSG="NO COMPARABLE HASH in lockfile"
+    elif [ "$h" != "$CALC" ]; then echo "MISMATCH lockfile"; exit 1; fi
+  done <<< "$LOCKS"
+  [ "$NOT_FOUND" -eq 0 ] || echo "$NO_HASH_MSG"
+fi
 
 bash "$HERE/safe_tar.sh" "$W/pkg.tgz" || exit 1
 mkdir "$W/src" || exit 1

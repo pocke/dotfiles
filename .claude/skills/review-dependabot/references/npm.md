@@ -11,12 +11,19 @@
 - `pnpm-lock.yaml`: `packages:` 節の `<pkg>@<version>` (v6 は `/<pkg>@<version>`) の `resolution` の `integrity`
 - yarn berry の `yarn.lock` (`__metadata:` がある): `checksum` は tarball ではなく yarn のキャッシュ zip のハッシュなので、比べない
 
+`<pkg>@<version>` に当たるエントリが複数あるときは (yarn v1 は range ごとにブロックが分かれ、pnpm は peer 依存ごと、npm は入れ子ごとにエントリができる)、全部の integrity を計算値と比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。integrity の値に `sha512-` が無いもの (`sha1-` のみ) と、integrity の無いエントリは比べられない。
+
 3 つが一致すれば、lockfile が指す tarball を確認できている。
 
-exit 2 (`NOT FOUND in lockfile` または `NO TARBALL HASH in lockfile (yarn berry)`) は不一致ではない。lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 (`.packages` が無い)、`sha1-` の integrity、npm alias、bundled dependency で起きる。このとき判定は下げず、次の 2 点を確かめる。
+exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は不一致ではない。lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json` (`.packages` が無い)、pnpm の lockfileVersion 5.x (キーが `/<pkg>/<version>`)、`sha1-` だけの integrity、integrity の無いエントリ、npm alias、bundled dependency で起きる。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。このとき判定は下げず、次の 2 点を確かめる。
 
-1. lockfile のそのエントリが npm の公開 registry を指している。npm と yarn v1 は `resolved` の URL のホストが `registry.npmjs.org` か `registry.yarnpkg.com`。berry は `resolution: "<pkg>@npm:<version>"`
-2. PR の head の `.npmrc`、`.yarnrc`、`.yarnrc.yml` (lockfile のあるディレクトリとリポジトリのルート) が、この package の `registry` / `npmRegistryServer` / scope ごとの registry を別のホストに向けていない。PR でこれらのファイルを変えていれば、手順 2 の変更ファイルの確認で見つかる
+1. lockfile のそのエントリが、レビューした tarball を npm の公開 registry から取る形になっている
+   - npm と yarn v1: `resolved` から `#` 以降を除いた URL が、`$W/meta.json` の `.dist.tarball` と一致する (yarn v1 の `registry.yarnpkg.com` は `registry.npmjs.org` に読み替える)。ホスト名だけ合っていても、同じホストの別パッケージの tarball を指せるので、ホストでは足りない
+   - berry: `resolution: "<pkg>@npm:<version>"`
+   - pnpm: `resolution` が `{integrity: ...}` だけで、`tarball:` / `type: git` / `directory:` を含まない
+2. install する環境が registry を別のホストに向けていない。PR の head の次を見る。PR で変えたファイルは手順 2 の変更ファイルの確認で見つかる
+   - `.npmrc`、`.yarnrc`、`.yarnrc.yml` (lockfile のあるディレクトリからリポジトリのルートまでの各階層)。`registry` / `npmRegistryServer` / scope ごとの registry
+   - `.github/workflows/` の `actions/setup-node` の `registry-url` / `scope`、install の step の `env` の `NPM_CONFIG_REGISTRY` / `YARN_NPM_REGISTRY_SERVER`
 
 npm の公開 registry は、同じ name@version を 2 度公開させない (unpublish した後も再利用できない。https://docs.npmjs.com/policies/unpublish)。registry の `dist.integrity` が取得した tarball の計算値と一致しているなら、公開 registry から name@version を取るクライアントは、今レビューした tarball を受け取る。
 
