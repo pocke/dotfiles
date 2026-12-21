@@ -12,7 +12,7 @@ URL=$(jq -r '.dist.tarball // empty' "$W/meta.json"); INTEG=$(jq -r '.dist.integ
 curl -fsSL --proto '=https' --max-filesize 104857600 -o "$W/pkg.tgz" "$URL" || { echo "FETCH FAILED tarball"; exit 3; }
 CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
 # 各 lock_integrity_* は、<pkg>@<ver> に当たったエントリごとに 1 行を、タグを付けて出す。lockfile の値がタグを偽装できないよう、値はタブ・改行を含まないものだけを出す
-#   I<TAB><integrity> / N (integrity 無し) / X (integrity が不正な値) / A<TAB><場所><TAB><実名>@<版> (<pkg> の install パスを別名で占める別パッケージ。npm alias) / L<TAB><場所><TAB><resolved> (<pkg> の install パスが link で別のディレクトリを指す)
+#   I<TAB><integrity> / N (integrity 無し) / X (integrity が不正な値、または `node_modules/` 配下のいずれかのエントリの link が true / false / null 以外) / A<TAB><場所><TAB><実名>@<版> (<pkg> の install パスを別名で占める別パッケージ。npm alias) / L<TAB><場所><TAB><resolved> (<pkg> の install パスが link で別のディレクトリを指す)
 lock_integrity_npm() {
   jq -r --arg p "$PKG" --arg v "$VER" '
     def ok: type == "string" and test("\\A[A-Za-z0-9@._~/+-]+\\z");
@@ -20,7 +20,7 @@ lock_integrity_npm() {
     .packages | to_entries[]
     | select(.value | type == "object")
     | select(.key | test("(^|/)node_modules/"))
-    | ((.value.name | if . == "" then null else . end) // (.key | sub("^.*node_modules/"; ""))) as $real
+    | ((.value.name | if . == "" or . == 0 then null else . end) // (.key | sub("^.*node_modules/"; ""))) as $real
     | ((.key == "node_modules/" + $p) or (.key | endswith("/node_modules/" + $p))) as $path
     | .value.link as $link
     | if $link != null and $link != false and $link != true then "X"
