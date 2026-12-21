@@ -11,12 +11,11 @@ URL=$(jq -r '.dist.tarball // empty' "$W/meta.json"); INTEG=$(jq -r '.dist.integ
 [ -n "$URL" ] && [ -n "$INTEG" ] || { echo "FETCH FAILED meta"; exit 3; }
 curl -fsSL --proto '=https' --max-filesize 104857600 -o "$W/pkg.tgz" "$URL" || { echo "FETCH FAILED tarball"; exit 3; }
 CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
-# <pkg>@<ver> に当たったエントリの integrity を 1 行ずつ出す
 lock_integrity_npm() {
   jq -r --arg k "node_modules/$PKG" --arg v "$VER" '.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | .value.integrity // empty' "$HL" 2>/dev/null
 }
 
-# yarn v1: ヘッダ行の spec 一覧に <pkg>@<range> があり、version が一致するブロック
+# yarn v1: spec の名前は scope の後の最初の @ まで (alias の x@npm:y@r は x)
 lock_integrity_yarn1() {
   PKG=$PKG VER=$VER awk '
     function flush() { if (hit && ver == v && integ != "") print integ; hit = 0; ver = ""; integ = "" }

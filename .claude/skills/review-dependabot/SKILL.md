@@ -58,7 +58,7 @@ lockfile は cwd の作業ツリーではなく PR の head から読む。`L=$(
 
 ### 3. 対象パッケージの一覧
 
-`gh pr diff <PR>` の lockfile の差分で、バージョンが変わった全パッケージ (推移的依存を含む) を表にする (名前・旧版・新版・direct か indirect か)。旧版が無い追加は、空ディレクトリとの差分として扱い、手順 6 のスキャンと条件にかける。削除だけのものは取得しない。GHSA 付きのセキュリティ更新なら、PR 本文の advisory の ID と内容 (影響する版と修正版) も控える。
+`gh pr diff <PR>` の lockfile の差分で、バージョンが変わった全パッケージ (推移的依存を含む) を表にする (名前・旧版・新版・direct か indirect か)。名前は実際のパッケージ名にする。npm alias は install パスの名前ではなく、実名で載せる (yarn v1 はヘッダ `<別名>@npm:<実名>@<range>` の `<実名>`、package-lock.json はエントリの `name`)。旧版が無い追加は、空ディレクトリとの差分として扱い、手順 6 のスキャンと条件にかける。削除だけのものは取得しない。GHSA 付きのセキュリティ更新なら、PR 本文の advisory の ID と内容 (影響する版と修正版) も控える。
 
 ### 4. 成果物の取得・照合・展開
 
@@ -86,7 +86,7 @@ bundler の PR のときは `$SK/references/bundler.md` を読む (`CHECKSUMS` �
 
 #### npm
 
-対象は `package-lock.json`、yarn v1 の `yarn.lock`、`pnpm-lock.yaml`、yarn berry の `yarn.lock` のリポジトリ。lockfile の種類は `fetch_npm.sh` が中身から判定する (`.packages` を持つ JSON、`__metadata:` を持つ YAML、`lockfileVersion:` を持つ YAML、それ以外は yarn v1 の順)。berry は `checksum` が yarn のキャッシュ zip のハッシュで tarball と比べられないので、lockfile 側のハッシュは無いものとして exit 2 になる。exit 2 の扱いは `$SK/references/npm.md` の「照合」に従う。
+対象は `package-lock.json`、yarn v1 の `yarn.lock`、`pnpm-lock.yaml`、yarn berry の `yarn.lock` のリポジトリ。lockfile の種類は `fetch_npm.sh` が中身から判定する (`.packages` を持つ JSON、`__metadata:` を持つ YAML、`lockfileVersion:` を持つ YAML の順に判定し、どれにも当たらなければ yarn v1 として読む)。berry は `checksum` が yarn のキャッシュ zip のハッシュで tarball と比べられないので、lockfile 側のハッシュは無いものとして exit 2 になる。exit 2 の扱いは `$SK/references/npm.md` の「照合」に従う。
 
 ```sh
 bash "$SK/scripts/fetch_npm.sh" <package> <version> "$L/head.lock" "$W"   # scoped は @scope/name のまま渡す
@@ -145,8 +145,8 @@ bundler と npm は、`$SK/references/bundler.md` と `$SK/references/npm.md` �
 
 - malware 以外の脆弱性 advisory が新版に影響している。ID と影響を書く
 - 新版が deprecate されている
-- 6 で公開から 72 時間未満。その時刻を過ぎてから再レビューするよう書く
-- 7 で provenance が旧版にあって新版に無い
+- 6 で公開から 72 時間未満。その時刻を過ぎてから再レビューするよう書く。公開日時を取れなかったときは、72 時間未満とは扱わず、調べられなかった項目として下の扱いにする
+- 7 で provenance が旧版にあって新版に無い。provenance を取得できなかったときは、調べられなかった項目として下の扱いにする
 
 次のものは実行を止めず、コメントに書く。判定は下げない。
 
@@ -182,7 +182,7 @@ xz の事例のように、タグがあり、配布物にだけ混入があり�
 
 全行は読まない。読むのは次だけ。
 
-- `metadata.yaml diff` / `package.json diff`。依存の追加、`rubygems_mfa_required` が外れた、`source_code_uri` / homepage / repository の変更、`bin` の変化を見る。`truncated` と出ていたら全文を読む (metadata は小さい)
+- `metadata.yaml diff` / `package.json diff`。依存の追加、`rubygems_mfa_required` が外れた、`source_code_uri` / homepage / repository の変更、`bin` の変化を見る。依存の spec が追加・変更されて semver range 以外 (git、`github:` や `user/repo` の短縮形、URL・tarball、`file:`、`npm:` alias) になっていたら、lockfile のその依存の `resolved` が指すソース (git はそのコミット、URL はその tarball) を `mktemp -d` に取って 6a のスキャンと 6c の条件にかける。その依存の手順 4 の結果は registry の tarball についてのもので、install されるコードではない。取得できなければ 6b を読み切れなかったものとして扱う。`truncated` と出ていたら全文を読む (metadata は小さい)
 - `install-time files` に出たファイルの差分と、そこから読み込まれるファイル。install script や `extensions` が元からあるパッケージで、それが指すファイルが変わったときも、ここに出る。install 時に動くコード (install hook と lifecycle script、それらが呼ぶファイルとそこから読み込むモジュール) は、手順 7 の実行の前に優先して読む。たとえば gemspec の `extensions` が指すビルドスクリプト (rb_sys の `Cargo.toml` なら、その crate の build.rs も)、`rubygems_plugin.rb`、package.json の preinstall / install / postinstall / prepare、`binding.gyp` (install / preinstall が無いと npm が暗黙に `node-gyp rebuild` を実行する)。中身を取得していないパッケージは、upstream のソース差分の中で install やビルドのときに動くファイル (たとえば build.rs、setup.py、pyproject.toml の build backend の設定) を読む。読めなかったものは「Not reviewed」に書く
 - `added-line hits` のヒット箇所の前後 (数十行)。`doc-named files` の行にヒットがあれば、README のコード例のような正当なものかを同じように判断する。ヒットごとに、正当な用途で説明がつくかを判断する。件数が 5 件を超えるときは、場所だけが出ている 6 件目以降も開いて確かめる。場所が出ていない 51 件目以降があるときは、確かめきれなかったものとして扱う (6c)
 
