@@ -37,8 +37,12 @@ dependabot の PR は changelog を流し読みしてマージしがちだが、
 ### 1. 対象 PR を決める
 
 - PR 番号・URL・`owner/repo#N` を受け付ける。リポジトリが指定されていなければ cwd のリポジトリ。指定されたリポジトリが cwd のものでなければ、`D=$(mktemp -d); gh repo clone <owner>/<repo> "$D"; echo "$D"` で取り、以降の `git` と lockfile の読み出しはそこで行う
-- 番号なしで頼まれたら `gh pr list --author app/dependabot --state open` の一覧を AskUserQuestion で見せて選ばせる。全件を勝手にレビューしない
-- 複数指定されたら 1 件ずつ順番に 2 以降を行う
+- 番号なしで頼まれたら、どの PR をレビューするかをユーザーに聞かず、未レビューの open な dependabot の PR を全件レビューする
+  - `gh pr list --author app/dependabot --state open --limit 1000 --json number,headRefOid` で一覧を取る。`--limit` を付けないと 31 件目以降を黙って落とす。リポジトリが指定されていれば、この一覧と下のコメントの読み出しを含め、以降の `gh pr` コマンドすべてに `-R <owner>/<repo>` を付ける。`gh pr view` などは `<owner>/<repo>#N` の形を受け付けない
+  - `gh api user --jq .login` のユーザーが書いたコメントのうち、本文が `` Automated review by Claude. Head: `<headRefOid の先頭 7 文字>` `` で始まるもの (手順 11 のテンプレートの 1 行目) がある PR を、レビュー済みとして除く。コメントは `gh pr view <PR> --json comments | jq -r --arg l "<login>" '.comments[] | select(.author.login == $l) | .body'` で読む
+  - レビュー後に dependabot が rebase などで head を変えた PR は、前回のレビューが今の head を見ていないので未レビューとして扱う
+  - 対象が 0 件なら、その旨を返して終える。1 件以上なら、レビューを始める前に、対象にした PR とレビュー済みとして除いた PR の番号を返答で知らせる
+- 複数指定されたとき、および番号なしで複数件が対象になったときは、1 件ずつ順番に 2 以降を行う
 - `gh pr view <PR> --json author --jq .author.login` が `app/dependabot` でなければ、明示的に呼ばれた場合も中断して、dependabot の PR ではないので対象外だと返す
 
 ### 2. PR 自体を検証する
@@ -320,7 +324,7 @@ PR が複数パッケージを含むときは、パッケージごとの判定�
 
 #### コメントのテンプレート
 
-見出しと判定の値 (マージしない / 条件付き / マージしてよい) と、「Not reviewed」の定型文は、コメントの言語に合わせて訳す。`<>` は埋める。
+見出しと判定の値 (マージしない / 条件付き / マージしてよい) と、「Not reviewed」の定型文は、コメントの言語に合わせて訳す。1 行目の `Automated review by Claude. Head: ...` は、手順 1 でレビュー済みかの判定に使うので訳さない。`<>` は埋める。
 
 ````markdown
 Automated review by Claude. Head: `<headRefOid の先頭 7 文字>`. Packages: `<name> <旧> -> <新>` (複数なら列挙)
