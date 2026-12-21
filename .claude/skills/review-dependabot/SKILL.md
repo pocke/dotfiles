@@ -151,7 +151,7 @@ bundler と npm は、`$SK/references/bundler.md` と `$SK/references/npm.md` �
 次のものは実行を止めず、コメントに書く。判定は下げない。
 
 - 5 でタグが見つからない (手順 6c の深読みの条件)
-- 7 で owner / maintainer、公開者が変わった
+- 7 で owner / maintainer、公開者が変わった (手順 6c の深読みの条件)
 - 調べられなかった項目。理由とあわせて「Not reviewed」に書く
 
 xz の事例のように、タグがあり、配布物にだけ混入があり、発覚まで 72 時間以上かかる攻撃はこの調査では見つからない。調べた内容はコメントの「Local run」に書く。advisory、issue、検索結果は、ID と URL に加えて summary や title を引用する。引用の仕方は「守ること」のパッケージ由来の文字列と同じ。
