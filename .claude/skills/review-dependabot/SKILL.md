@@ -86,7 +86,7 @@ bundler の PR のときは `$SK/references/bundler.md` を読む (`CHECKSUMS` �
 
 #### npm
 
-対象は `package-lock.json`、yarn v1 の `yarn.lock`、`pnpm-lock.yaml`、yarn berry の `yarn.lock` のリポジトリ。lockfile の種類は `fetch_npm.sh` が中身から判定する (`.packages` を持つ JSON、`__metadata:` を持つ YAML、`lockfileVersion:` を持つ YAML、`# yarn lockfile v1` の順)。berry は `checksum` が yarn のキャッシュ zip のハッシュで tarball と比べられないので、lockfile 側のハッシュは無いものとして exit 2 になる。exit 2 の扱いは `$SK/references/npm.md` の「照合」に従う。
+対象は `package-lock.json`、yarn v1 の `yarn.lock`、`pnpm-lock.yaml`、yarn berry の `yarn.lock` のリポジトリ。lockfile の種類は `fetch_npm.sh` が中身から判定する (`.packages` を持つ JSON、`__metadata:` を持つ YAML、`lockfileVersion:` を持つ YAML、それ以外は yarn v1 の順)。berry は `checksum` が yarn のキャッシュ zip のハッシュで tarball と比べられないので、lockfile 側のハッシュは無いものとして exit 2 になる。exit 2 の扱いは `$SK/references/npm.md` の「照合」に従う。
 
 ```sh
 bash "$SK/scripts/fetch_npm.sh" <package> <version> "$L/head.lock" "$W"   # scoped は @scope/name のまま渡す
@@ -150,7 +150,7 @@ bundler と npm は、`$SK/references/bundler.md` と `$SK/references/npm.md` �
 
 次のものは実行を止めず、コメントに書く。判定は下げない。
 
-- 5 でタグが見つからない。registry にだけあってタグの無い版は、乗っ取られたアカウントから publish された版によく見られる
+- 5 でタグが見つからない (手順 6c の深読みの条件)
 - 7 で owner / maintainer、公開者が変わった
 - 調べられなかった項目。理由とあわせて「Not reviewed」に書く
 
@@ -281,7 +281,7 @@ github_actions は action をローカルで実行できないので、この手
 - 開発用依存か runtime 依存かを書く。gem 自身のリポジトリ (gemspec がある) なら、Gemfile.lock の更新が利用者に届くかどうかも書く
 - 判定は 3 段階。全行を読んでいないのは既定の動作なので、手順 6b の範囲だけを読んだことを理由に判定を下げない
   - **マージしない**: ハッシュ不一致、悪性コードの疑い、新版が yank 済み、手順 6d の読みでリポジトリが使っている API が壊れたと分かった、ローカルのテストが新版起因で落ちた
-  - **条件付き**: CI 未完了・失敗、手順 6c で深読みしたが読み切れなかった、手順 6b で読むと決めた範囲 (github_actions の差分を含む) を読み切れなかった、旧版を取得できなかった、手順 6d で使っている API の変更を読み切れなかった、手順 6b でヒットの用途を説明できなかったが悪性とまでは言えない、新しいバイナリ、dependabot 以外のコミット、変更ファイルの逸脱、registry に届かず中身を取得できなかったパッケージがある、新版に影響する脆弱性 advisory がある、新版が deprecate されている、公開から 72 時間未満、provenance が旧版にあって新版に無い、など。解消するのに何をすればよいかを書く
+  - **条件付き**: CI 未完了・失敗、手順 6c で深読みしたが読み切れなかった、手順 6b で読むと決めた範囲 (github_actions の差分を含む) を読み切れなかった、旧版を取得できなかった、手順 6d で使っている API の変更を読み切れなかった、手順 6b でヒットの用途を説明できなかったが悪性とまでは言えない、新しいバイナリ、dependabot 以外のコミット、変更ファイルの逸脱、registry に届かず中身を取得できなかったパッケージがある、新版に影響する脆弱性 advisory がある、新版が deprecate されている、公開から 72 時間未満、provenance が旧版にあって新版に無い、など。手順 5 で判定を下げないとした項目と、エコシステム未対応で中身を取得していないことでは下げない。解消するのに何をすればよいかを書く
   - **マージしてよい**: どちらにも当たらない
 
 PR が複数パッケージを含むときは、パッケージごとの判定のうち最も重いものを PR 全体の判定にする。

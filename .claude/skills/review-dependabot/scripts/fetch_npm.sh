@@ -26,8 +26,7 @@ lock_integrity_yarn1() {
       h = $0; sub(/:$/, "", h); n = split(h, specs, /, */)
       for (i = 1; i <= n; i++) {
         sp = specs[i]; gsub(/"/, "", sp)
-        at = 0
-        for (j = length(sp); j > 1; j--) if (substr(sp, j, 1) == "@") { at = j; break }
+        at = index(substr(sp, 2), "@") + 1
         if (at > 1 && substr(sp, 1, at - 1) == p) hit = 1
       }
       next
