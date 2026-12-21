@@ -58,7 +58,7 @@ lockfile は cwd の作業ツリーではなく PR の head から読む。`L=$(
 
 ### 3. 対象パッケージの一覧
 
-`gh pr diff <PR>` の lockfile の差分で、バージョンが変わった全パッケージ (推移的依存を含む) を表にする (名前・旧版・新版・direct か indirect か)。名前は実際のパッケージ名にする。npm alias (`"semver": "npm:other@7.8.6"`) は install パスの `semver` ではなく、package-lock.json の `name` や yarn の `npm:` の後ろにある `other` の行にする。旧版が無い追加は、空ディレクトリとの差分として扱い、手順 6 のスキャンと条件にかける。削除だけのものは取得しない。GHSA 付きのセキュリティ更新なら、PR 本文の advisory の ID と内容 (影響する版と修正版) も控える。
+`gh pr diff <PR>` の lockfile の差分で、バージョンが変わった全パッケージ (推移的依存を含む) を表にする (名前・旧版・新版・direct か indirect か)。旧版が無い追加は、空ディレクトリとの差分として扱い、手順 6 のスキャンと条件にかける。削除だけのものは取得しない。GHSA 付きのセキュリティ更新なら、PR 本文の advisory の ID と内容 (影響する版と修正版) も控える。
 
 ### 4. 成果物の取得・照合・展開
 
@@ -92,9 +92,9 @@ bundler の PR のときは `$SK/references/bundler.md` を読む (`CHECKSUMS` �
 bash "$SK/scripts/fetch_npm.sh" <package> <version> "$L/head.lock" "$W"   # scoped は @scope/name のまま渡す
 ```
 
-`$W` は取得ごとに `mktemp -d` で作る空のディレクトリ。registry の `dist.integrity`、計算値、lockfile の `integrity` (pnpm は `resolution` の `integrity`) を、当たったエントリすべてについて照合し、`safe_tar.sh` を通して `$W/src/` に展開し (トップディレクトリは普通 `package/` だが、`node/` など別名のこともある)、`$W/meta.json` を残す。終了コードは 0 (一致)、1 (`MISMATCH registry` / `MISMATCH lockfile` (当たったエントリのどれか 1 つでも違うとき、または `node_modules/` 配下のエントリの `link` が `true` / `false` / `null` 以外の値のとき)、または `safe_tar.sh` / 展開の失敗)、2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)` のどれか。lockfile 側のハッシュを取れなかっただけで、registry の値とは一致しており、展開まで済んでいる。`ALIAS in lockfile: ...` (別名で入っている別パッケージ) と `LINK in lockfile: ...` (別のディレクトリへの link) も exit 2 で、扱いは `$SK/references/npm.md`)、3 (`FETCH FAILED meta` / `FETCH FAILED tarball`)、64 (呼び出しの誤り)。exit 1 は標準出力に `MISMATCH` が出ていればハッシュ不一致、出ていなければ標準エラーに理由が出た失敗 (`safe_tar.sh` / 展開の失敗、または照合の前に終わる `lockfile parse failed`)。`lockfile parse failed` は lockfile を読めなかったので、手順 4 冒頭の「registry に届かなかった場合」と同じく、パッケージの中身を確認していないものとして判定を「条件付き」以下にし、理由をコメントに書く。
+`$W` は取得ごとに `mktemp -d` で作る空のディレクトリ。registry の `dist.integrity`、計算値、lockfile の `integrity` (pnpm は `resolution` の `integrity`) を、当たったエントリすべてについて照合し、`safe_tar.sh` を通して `$W/src/` に展開し (トップディレクトリは普通 `package/` だが、`node/` など別名のこともある)、`$W/meta.json` を残す。終了コードは 0 (一致)、1 (`MISMATCH registry` / `MISMATCH lockfile`、または `safe_tar.sh` / 展開の失敗)、2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)` のどれか。lockfile 側のハッシュを取れなかっただけで、registry の値とは一致しており、展開まで済んでいる。扱いは `$SK/references/npm.md`)、3 (`FETCH FAILED meta` / `FETCH FAILED tarball`)、64 (呼び出しの誤り)。exit 1 は標準出力に `MISMATCH` が出ていればハッシュ不一致、出ていなければ標準エラーに理由が出た `safe_tar.sh` / 展開の失敗。
 
-npm の PR のときは `$SK/references/npm.md` を読む (exit 2 のときの確認、差分の見方、registry のメタ情報、外部情報の調査に使う値)。
+npm の PR のときは `$SK/references/npm.md` を読む (exit 2 の扱い、差分の見方、registry のメタ情報、外部情報の調査に使う値)。
 
 #### github_actions
 
