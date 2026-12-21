@@ -14,7 +14,7 @@ CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
 # 各 lock_integrity_* は、<pkg>@<ver> に当たったエントリごとに integrity を 1 行で出す (integrity が無いエントリは -)
 lock_integrity_npm() {
   # 入れ子の node_modules にある版も拾うため、パスではなく版で引く
-  jq -r --arg k "node_modules/$PKG" --arg v "$VER" '.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | .value.integrity // "-"' "$HL" 2>/dev/null
+  jq -r --arg k "node_modules/$PKG" --arg v "$VER" '.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | (.value.integrity // "") | if . == "" then "-" else . end' "$HL" 2>/dev/null
 }
 
 # yarn v1: ヘッダ行 (a@^1, "b@^2":) の spec に <pkg>@<range> があり、version が一致するブロック
@@ -57,7 +57,7 @@ lock_integrity_pnpm() {
     hit && /^    resolution:/ {
       if (match($0, /integrity: *[^, }]+/)) {
         i = substr($0, RSTART, RLENGTH); sub(/^integrity: */, "", i); gsub(/["'"'"']/, "", i)
-        print i; done = 1
+        print (i == "" ? "-" : i); done = 1
       }
     }
     END { flush() }
@@ -76,15 +76,24 @@ elif grep -q '^# yarn lockfile v1' "$HL"; then
 fi
 [ "$CALC" = "$INTEG" ] || { echo "MISMATCH registry"; exit 1; }
 
-# 当たったエントリのどれか 1 つでも違えば不一致。sha512 が無いエントリ (sha1- のみ、integrity 無し) は比べられない
+# integrity は空白区切りで複数のトークンを持てる。ssri は最も強いアルゴリズムのどれか 1 つが一致すれば受け入れるので、sha512 は全部が計算値と一致していなければならない
 NOT_FOUND=0
 if [ -z "$LOCKS" ]; then echo "$NO_HASH_MSG"; NOT_FOUND=1; else
+  set -f
   while IFS= read -r line; do
-    h=""
-    for t in $line; do case $t in sha512-*) h=$t ;; esac; done
-    if [ -z "$h" ]; then NOT_FOUND=1; NO_HASH_MSG="NO COMPARABLE HASH in lockfile"
-    elif [ "$h" != "$CALC" ]; then echo "MISMATCH lockfile"; exit 1; fi
+    n512=0
+    if [ "$line" != "-" ]; then
+      for t in $line; do
+        case $t in
+          sha512-*) n512=$((n512 + 1)); [ "$t" = "$CALC" ] || { echo "MISMATCH lockfile"; exit 1; } ;;
+          sha1-* | sha256-* | sha384-*) ;;
+          *) echo "MISMATCH lockfile"; exit 1 ;;
+        esac
+      done
+    fi
+    if [ "$n512" -eq 0 ]; then NOT_FOUND=1; NO_HASH_MSG="NO COMPARABLE HASH in lockfile"; fi
   done <<< "$LOCKS"
+  set +f
   [ "$NOT_FOUND" -eq 0 ] || echo "$NO_HASH_MSG"
 fi
 

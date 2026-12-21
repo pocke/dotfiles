@@ -25,9 +25,9 @@ dependabot の PR は changelog を流し読みしてマージしがちだが、
 - 成果物の取得に `gem fetch` (`~/.gemrc` と RubyGems プラグインを読み込む) や `pip download` (sdist の setup.py を実行する) を使わない。curl で registry の URL から直接取る
 - PR コメントで `@` を全角の `＠` などの別の文字に置き換えない。`@` を含む名前 (`@scope/name` のパッケージ名、`@typescript-eslint/unbound-method` のような ESLint のルール名) は inline code (backtick) で囲んで書く。GitHub は code span と code block の中の `@name` を mention にしないので、無関係な人に通知は飛ばない。`＠` は別の文字なので、コードやルール名として動かず、コピーしても使えない
   - `@dependabot` の後にコマンドになる語 (`rebase`、`recreate`、`merge`、`close`、`ignore` など) を続けない。dependabot のコマンド解釈が code span を無視するかは確かめていないので、dependabot に触れるときは `@` を付けずに dependabot と書く
-  - パッケージ由来の文字列は、原則としてファイルパスと行番号で示し、引用しない。引用するときは、本文中の文の途中に inline code で書く (行頭に置かない)。文字列に backtick を含むときは inline code で引用せず、ファイルパスと行番号で示す
+  - パッケージ由来の文字列は、原則としてファイルパスと行番号で示し、引用しない。引用するときは、本文中の文の途中に inline code で書く (行頭に置かない)。文字列に backtick か `@dependabot` を含むときは inline code でも引用せず、ファイルパスと行番号で示す
   - 複数行の引用は、本文中の最長の backtick 列より長い fence で囲む。fence の中の行は行頭から始まる。`@dependabot` で始まる行は、dependabot が code block を無視するか確かめていない。行頭の `/merge` などを受け付ける workflow もある。`/` で始まる行と合わせて、fence の中でも引用せず、ファイルパスと行番号で示す
-- ローカルのパスなど環境の情報もコメントに載せない。返答末尾の俳句・短歌もコメントに入れない
+- ローカルのパスなど環境の情報をコメントに載せない。返答末尾の俳句・短歌もコメントに入れない
 - approve / request changes / merge はしない。approve で auto-merge が発火することがある
 - ローカルで動かした出力や引用に、トークン・鍵・内部 URL らしき文字列を含む行を載せない。載せるのはコマンド、終了コード、原因を示す数行だけ
 - renovate など dependabot 以外の bot の PR は対象外
