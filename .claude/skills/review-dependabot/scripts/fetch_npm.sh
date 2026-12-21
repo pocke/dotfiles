@@ -15,22 +15,24 @@ CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
 #   I<TAB><integrity> / N (integrity 無し) / X (integrity が不正な値) / A<TAB><場所><TAB><実名>@<版> (<pkg> の install パスを別名で占める別パッケージ。npm alias) / L<TAB><場所><TAB><resolved> (<pkg> の install パスが link で別のディレクトリを指す)
 lock_integrity_npm() {
   jq -r --arg p "$PKG" --arg v "$VER" '
-    def ok: type == "string" and test("\\A[A-Za-z0-9@._~/+?-]+\\z");
+    def ok: type == "string" and test("\\A[A-Za-z0-9@._~/+-]+\\z");
     def safe: if ok then . else "(invalid)" end;
     .packages | to_entries[]
     | select(.value | type == "object")
     | select(.key | test("(^|/)node_modules/"))
-    | (.value.name // (.key | sub("^.*node_modules/"; ""))) as $real
+    | ((.value.name | if . == "" then null else . end) // (.key | sub("^.*node_modules/"; ""))) as $real
     | ((.key == "node_modules/" + $p) or (.key | endswith("/node_modules/" + $p))) as $path
-    | if $path and .value.link == true then
-        "L\t\(.key | safe)\t\(.value.resolved // "?" | safe)"
+    | .value.link as $link
+    | if $link != null and $link != false and $link != true then "X"
+      elif $path and $link == true then
+        "L\t\(.key | safe)\t\(.value.resolved | if . == null then "?" else safe end)"
       elif $real == $p and .value.version == $v then
         (.value.integrity) as $i
         | if $i == null or $i == "" then "N"
           elif ($i | type) == "string" and ($i | test("[\t\n\r]") | not) then "I\t\($i)"
           else "X" end
       elif $path and $real != $p then
-        "A\t\(.key | safe)\t\($real | safe)@\(.value.version // "?" | safe)"
+        "A\t\(.key | safe)\t\($real | safe)@\(.value.version | if . == null then "?" else safe end)"
       else empty end' "$HL" 2>/dev/null
 }
 

@@ -36,7 +36,7 @@ npm の公開 registry は、同じ name@version を 2 度公開させない (un
 - alias が `<pkg>` のどの install パスを占めているかをコメントに書く。alias があるだけでは、元の `<pkg>` の判定は下げない
 - pnpm と berry は alias を検出しない。pnpm の `packages:` のキーは実名で、このスクリプトは alias のエントリを区別しない
 
-`LINK in lockfile: <場所> -> <resolved>` は、package-lock.json の `<pkg>` の install パスが `{"link": true, "resolved": "<path>"}` で、別のディレクトリを指しているときに出る。`require('<pkg>')` は `<path>` のコードを読むが、`fetch_npm.sh` はそれを照合しない。親は `<resolved>` が、PR の差分を読めるこのリポジトリ内の workspace ディレクトリであることを確かめる。そうでなければ (リポジトリの外を指す、差分が見えないなど) alias の対象と同じく、そのディレクトリの中身を別の行として調べ、確かめられなければ判定を「条件付き」以下にして理由を書く。ハッシュの不一致は LINK より優先して exit 1 になる。
+`LINK in lockfile: <場所> -> <resolved>` は、package-lock.json の `<pkg>` の install パスが `{"link": true, "resolved": "<path>"}` で、別のディレクトリを指しているときに出る (`link` が `true` / `false` / 無し以外の値 (文字列や数値など) のエントリは、npm が真偽で読むので、どのエントリでも `MISMATCH lockfile`)。package-lock.json だけで検出し、yarn と pnpm の `link:` は検出しない。`require('<pkg>')` は `<path>` のコードを読むが、`fetch_npm.sh` はそれを照合しない。親は `<resolved>` が、PR の差分を読めるこのリポジトリ内の workspace ディレクトリであることを確かめる。そうでなければ (リポジトリの外を指す、差分が見えないなど) alias の対象と同じく、そのディレクトリの中身を別の行として調べ、確かめられなければ判定を「条件付き」以下にして理由を書く。`<resolved>` が `?` か `(invalid)` のときは head.lock の `<場所>` を直接読み、確かめられなければ「条件付き」以下にする。link 先が `node_modules/<別パッケージ>` なら、alias の対象と同じく実名で `fetch_npm.sh` に回す。差分を読めるとは、PR がそのディレクトリを変更していて `gh pr diff` で中身が見えること。変更していない workspace は、リポジトリ内のコードとして今のリポジトリの状態を読む。ハッシュの不一致は LINK より優先して exit 1 になる。
 
 ## 差分
 
