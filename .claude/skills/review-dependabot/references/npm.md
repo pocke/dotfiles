@@ -13,7 +13,7 @@
 
 `<pkg>@<version>` に当たるエントリが複数あれば (yarn v1 は range ごと、pnpm は peer 依存ごと、npm は入れ子ごと)、`sha512-` で始まる integrity をすべて計算値と文字列で比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。alias が同じ install パスと版を占めているときも `MISMATCH lockfile` になる。そのときも判定は「マージしない」のままで、コメントでは改ざんと断定せず、alias が占めていると書く。当たったエントリの `name` (yarn v1 はヘッダの `@npm:` の後ろ) で見分ける。
 
-exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は、lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json`、pnpm の lockfileVersion 5.x、当たったエントリのどれにも `sha512-` の integrity が無いとき (`sha1-` だけ、integrity の無いエントリ)、alias でしか入っていないパッケージ (pnpm を除く)、`resolved` が git や URL のエントリ (手順 6b で別に読む)、bundled dependency で起きる。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。exit 2 では tarball を registry の値とだけ比べたことをコメントの「Per-package details」に書く。判定は下げない。
+exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は、lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json`、pnpm の lockfileVersion 5.x、当たったエントリのどれにも `sha512-` の integrity が無いとき (`sha1-` だけ、integrity の無いエントリ)、alias でしか入っていないパッケージ (pnpm を除く)、`resolved` が git のエントリ (integrity が無い。手順 6b で別に読む)、bundled dependency で起きる。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。exit 2 では tarball を registry の値とだけ比べたことをコメントの「Per-package details」に書く。判定は下げない。
 
 ## 差分
 

@@ -94,7 +94,7 @@ bash "$SK/scripts/fetch_npm.sh" <package> <version> "$L/head.lock" "$W"   # scop
 
 `$W` は取得ごとに `mktemp -d` で作る空のディレクトリ。registry の `dist.integrity`、計算値、lockfile の `integrity` (pnpm は `resolution` の `integrity`) を、当たったエントリすべてについて照合し、`safe_tar.sh` を通して `$W/src/` に展開し (トップディレクトリは普通 `package/` だが、`node/` など別名のこともある)、`$W/meta.json` を残す。終了コードは 0 (一致)、1 (`MISMATCH registry` / `MISMATCH lockfile`、または `safe_tar.sh` / 展開の失敗)、2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)` のどれか。lockfile 側のハッシュを取れなかっただけで、registry の値とは一致しており、展開まで済んでいる。扱いは `$SK/references/npm.md`)、3 (`FETCH FAILED meta` / `FETCH FAILED tarball`)、64 (呼び出しの誤り)。exit 1 は標準出力に `MISMATCH` が出ていればハッシュ不一致、出ていなければ標準エラーに理由が出た `safe_tar.sh` / 展開の失敗。
 
-lockfile の `resolved` (pnpm・berry は `resolution`) が git、URL、`file:` を指す依存は `fetch_npm.sh` にかけず、手順 6b の方法でそのソースを読む。exit 3 を「registry に届かなかった」として扱わない。
+lockfile の `resolved` が公開 registry (`registry.npmjs.org` / `registry.yarnpkg.com`) の tarball でなく、git、それ以外の URL、`file:` を指す依存 (pnpm は `resolution` に `tarball:` / `type: git` / `directory:` があるもの、berry は `resolution` が `<pkg>@npm:` 以外のもの) は `fetch_npm.sh` にかけず、手順 6b の方法でそのソースを読む。これらは「registry に届かなかった」パッケージとしては扱わない。
 
 npm の PR のときは `$SK/references/npm.md` を読む (exit 2 の扱い、差分の見方、registry のメタ情報、外部情報の調査に使う値)。
 
@@ -185,7 +185,7 @@ xz の事例のように、タグがあり、配布物にだけ混入があり�
 全行は読まない。読むのは次だけ。
 
 - `metadata.yaml diff` / `package.json diff`。依存の追加、`rubygems_mfa_required` が外れた、`source_code_uri` / homepage / repository の変更、`bin` の変化を見る。`truncated` と出ていたら全文を読む (metadata は小さい)。依存の spec の追加・変更は、次のように読む。
-  - spec が git、`github:` や `user/repo` の短縮形、URL・tarball になった依存は、lockfile の `resolved` (pnpm・berry は `resolution`) が指すソースを取って 6a のスキャンと 6c の条件にかける。GitHub は `curl -fsSL --proto '=https' https://codeload.github.com/<o>/<r>/tar.gz/<commit>`、それ以外の git は `git clone --no-checkout` を `mktemp -d` に作り、`git --git-dir=<clone>/.git archive <commit>` で tar にする。どちらも `safe_tar.sh` を通してから展開する。比べる旧版は、旧 spec も registry 以外ならその resolved のソース、registry の版ならその tarball、新規の依存なら空ディレクトリ。その依存の手順 4 の結果は registry の tarball についてのもので、install されるコードではない。取得できなければ 6b を読み切れなかったものとして扱う
+  - spec が git、`github:` や `user/repo` の短縮形、URL・tarball になった依存は、lockfile の `resolved` (pnpm・berry は `resolution`) が指すソースを取って 6a のスキャンと 6c の条件にかける。GitHub は `curl -fsSL --proto '=https' -o <保存先> https://codeload.github.com/<o>/<r>/tar.gz/<commit>` (展開は `tar --strip-components=1` で `package/` に入れる)、それ以外の git は `git clone --no-checkout` を `mktemp -d` に作り、`git --git-dir=<clone>/.git archive --prefix=package/ <commit>` で tar にする。どちらも `safe_tar.sh` を通してから展開する。比べる旧版は、旧 spec も registry 以外ならその resolved のソース、registry の版ならその tarball、新規の依存なら空ディレクトリ。取得できなければ 6b を読み切れなかったものとして扱う
   - `file:` は親パッケージの tarball の中を指すので、親の差分で読む
   - `npm:` alias は、実名の行が手順 3 の表にあるかを確かめ、無ければ加える
 - `install-time files` に出たファイルの差分と、そこから読み込まれるファイル。install script や `extensions` が元からあるパッケージで、それが指すファイルが変わったときも、ここに出る。install 時に動くコード (install hook と lifecycle script、それらが呼ぶファイルとそこから読み込むモジュール) は、手順 7 の実行の前に優先して読む。たとえば gemspec の `extensions` が指すビルドスクリプト (rb_sys の `Cargo.toml` なら、その crate の build.rs も)、`rubygems_plugin.rb`、package.json の preinstall / install / postinstall / prepare、`binding.gyp` (install / preinstall が無いと npm が暗黙に `node-gyp rebuild` を実行する)。中身を取得していないパッケージは、upstream のソース差分の中で install やビルドのときに動くファイル (たとえば build.rs、setup.py、pyproject.toml の build backend の設定) を読む。読めなかったものは「Not reviewed」に書く
