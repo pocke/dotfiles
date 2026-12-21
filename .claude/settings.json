@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/dotfiles/.claude/hooks/llm-session-title.sh"
+            "command": "for d in ~/dotfiles /dotfiles; do f=\"$d/.claude/hooks/llm-session-title.sh\"; [ -f \"$f\" ] && exec bash \"$f\"; done; exit 0"
           }
         ]
       }
