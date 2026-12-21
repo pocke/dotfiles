@@ -11,27 +11,35 @@ URL=$(jq -r '.dist.tarball // empty' "$W/meta.json"); INTEG=$(jq -r '.dist.integ
 [ -n "$URL" ] && [ -n "$INTEG" ] || { echo "FETCH FAILED meta"; exit 3; }
 curl -fsSL --proto '=https' --max-filesize 104857600 -o "$W/pkg.tgz" "$URL" || { echo "FETCH FAILED tarball"; exit 3; }
 CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
-# 各 lock_integrity_* は、<pkg>@<ver> に当たったエントリごとに integrity を 1 行で出す (integrity が無いエントリは -)。
-# <pkg> の install パスに別名で入っている別パッケージ (npm alias) は `ALIAS in lockfile: <場所> -> <実名>@<版>` を出す
+# 各 lock_integrity_* は、<pkg>@<ver> に当たったエントリごとに 1 行を、タグを付けて出す。lockfile の値がタグを偽装できないよう、値はタブ・改行を含まないものだけを出す
+#   I<TAB><integrity> / N (integrity 無し) / X (integrity が不正な値) / A<TAB><場所><TAB><実名>@<版> (<pkg> の install パスを別名で占める別パッケージ。npm alias)
 lock_integrity_npm() {
   jq -r --arg p "$PKG" --arg v "$VER" '
+    def ok: type == "string" and test("^[A-Za-z0-9@._~/+-]+$");
+    def safe: if ok then . else "(invalid)" end;
     .packages | to_entries[]
     | select(.value | type == "object")
     | select(.key | test("(^|/)node_modules/"))
     | (.value.name // (.key | sub("^.*node_modules/"; ""))) as $real
     | ((.key == "node_modules/" + $p) or (.key | endswith("/node_modules/" + $p))) as $path
-    | if $real == $p and .value.version == $v then ((.value.integrity // "") | if . == "" then "-" else . end)
-      elif $path and $real != $p then "ALIAS in lockfile: \(.key) -> \($real)@\(.value.version // "?")"
+    | if $real == $p and .value.version == $v then
+        (.value.integrity) as $i
+        | if $i == null or $i == "" then "N"
+          elif ($i | type) == "string" and ($i | test("[\t\n\r]") | not) then "I\t\($i)"
+          else "X" end
+      elif $path and $real != $p then
+        "A\t\(.key | safe)\t\($real | safe)@\(.value.version // "?" | safe)"
       else empty end' "$HL" 2>/dev/null
 }
 
 # yarn v1: ヘッダ行 (a@^1, "b@^2":) の spec が <pkg>@<range> または <alias>@npm:<pkg>@<range> で、version が一致するブロック
 lock_integrity_yarn1() {
   PKG=$PKG VER=$VER awk '
-    function name_of(s,   j) { for (j = length(s); j > 1; j--) if (substr(s, j, 1) == "@") return substr(s, 1, j - 1); return s }
+    function name_of(s,   b, k) { b = (substr(s, 1, 1) == "@") ? 1 : 0; k = index(substr(s, b + 1), "@"); return k ? substr(s, 1, b + k - 1) : s }
+    function safe(s) { return (s ~ /^[A-Za-z0-9@._~\/+:^<>=|* -]+$/) ? s : "(invalid)" }
     function flush() {
-      if (hit && ver == v) print (integ == "" ? "-" : integ)
-      if (alias != "") print "ALIAS in lockfile: " alias " -> " real "@" ver
+      if (hit && ver == v) { if (integ == "") print "N"; else if (integ ~ /[\t\r]/) print "X"; else print "I\t" integ }
+      if (alias != "") print "A\t" safe(alias) "\t" safe(real) "@" safe(ver)
       hit = 0; alias = ""; real = ""; ver = ""; integ = ""
     }
     BEGIN { p = ENVIRON["PKG"]; v = ENVIRON["VER"] }
@@ -59,7 +67,7 @@ lock_integrity_yarn1() {
 # pnpm: packages: 節の <pkg>@<ver> (v9) または /<pkg>@<ver> (v6)。peer 依存の接尾辞 (...) は除く。キーは実名なので alias は検出しない
 lock_integrity_pnpm() {
   PKG=$PKG VER=$VER awk '
-    function flush() { if (hit && !done) print "-"; hit = 0; done = 0 }
+    function flush() { if (hit && !done) print "N"; hit = 0; done = 0 }
     BEGIN { want = ENVIRON["PKG"] "@" ENVIRON["VER"] }
     /^[^ #]/ { flush(); sec = $0; next }
     sec != "packages:" { next }
@@ -73,7 +81,8 @@ lock_integrity_pnpm() {
     hit && /^    resolution:/ {
       if (match($0, /^    resolution: *\{ *integrity: +[^,}]+/)) {
         i = substr($0, RSTART, RLENGTH); sub(/^    resolution: *\{ *integrity: +/, "", i); sub(/ +$/, "", i); gsub(/["'"'"']/, "", i)
-        print (i == "" ? "-" : i); done = 1
+        if (i == "") print "N"; else if (i ~ /[\t\r]/) print "X"; else print "I\t" i
+        done = 1
       }
     }
     END { flush() }
@@ -93,30 +102,31 @@ fi
 [ "$CALC" = "$INTEG" ] || { echo "MISMATCH registry"; exit 1; }
 
 # integrity は空白区切りで複数のトークンを持てる。ssri は最も強いアルゴリズムのどれか 1 つが一致すれば受け入れるので、sha512 は全部が計算値と一致していなければならない
-NOT_FOUND=0; HITS=0
+TOKEN_RE='^(sha1|sha256|sha384|sha512)-[A-Za-z0-9+/]+={0,2}$'
+NOT_FOUND=0; HITS=0; NO_COMPARABLE=0
 if [ -n "$LOCKS" ]; then
   set -f
-  while IFS= read -r line; do
-    case $line in
-      "ALIAS in lockfile: "*) echo "$line"; NOT_FOUND=1; continue ;;
+  while IFS=$'\t' read -r tag a b; do
+    case $tag in
+      A) echo "ALIAS in lockfile: $a -> $b"; NOT_FOUND=1; continue ;;
+      N) HITS=$((HITS + 1)); NO_COMPARABLE=1; continue ;;
+      I) [ -z "$b" ] || { echo "MISMATCH lockfile"; exit 1; } ;;
+      *) echo "MISMATCH lockfile"; exit 1 ;;
     esac
     HITS=$((HITS + 1))
     n512=0
-    if [ "$line" != "-" ]; then
-      for t in $line; do
-        case $t in
-          sha512-*) n512=$((n512 + 1)); [ "$t" = "$CALC" ] || { echo "MISMATCH lockfile"; exit 1; } ;;
-          sha1-* | sha256-* | sha384-*) ;;
-          *) echo "MISMATCH lockfile"; exit 1 ;;
-        esac
-      done
-    fi
-    if [ "$n512" -eq 0 ]; then NOT_FOUND=1; NO_HASH_MSG="NO COMPARABLE HASH in lockfile"; fi
+    for t in $a; do
+      [[ $t =~ $TOKEN_RE ]] || { echo "MISMATCH lockfile"; exit 1; }
+      case $t in
+        sha512-*) n512=$((n512 + 1)); [ "$t" = "$CALC" ] || { echo "MISMATCH lockfile"; exit 1; } ;;
+      esac
+    done
+    [ "$n512" -gt 0 ] || NO_COMPARABLE=1
   done <<< "$LOCKS"
   set +f
 fi
 if [ "$HITS" -eq 0 ]; then echo "$NO_HASH_MSG"; NOT_FOUND=1
-elif [ "$NOT_FOUND" -ne 0 ] && [ "$NO_HASH_MSG" = "NO COMPARABLE HASH in lockfile" ]; then echo "$NO_HASH_MSG"; fi
+elif [ "$NO_COMPARABLE" -ne 0 ]; then echo "NO COMPARABLE HASH in lockfile"; NOT_FOUND=1; fi
 
 bash "$HERE/safe_tar.sh" "$W/pkg.tgz" || exit 1
 mkdir "$W/src" || exit 1
