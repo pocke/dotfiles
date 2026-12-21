@@ -4,11 +4,20 @@
 
 ## 照合
 
-registry の `dist.integrity`・計算値・lockfile の `integrity` の 3 つが一致すること。`NOT FOUND in lockfile` (exit 2) は不一致ではない。lockfileVersion 1 (`.packages` が無く jq が失敗する)、`sha1-` の integrity、npm alias、bundled dependency などで起きる。その場合は registry の値だけで照合したことをコメントに書き、判定は「条件付き」以下にする。
+`fetch_npm.sh` は、registry の `dist.integrity`、取得した tarball から計算した値、lockfile の integrity を比べる。lockfile の種類は中身で判定し、次の値を読む。
+
+- `package-lock.json`: `.packages` のうち、キーが `node_modules/<pkg>` に一致するか `/node_modules/<pkg>` で終わり、`version` が一致するエントリの `integrity`
+- yarn v1 の `yarn.lock`: ヘッダ行の spec に `<pkg>@<range>` を含み、`version` が一致するブロックの `integrity`
+- `pnpm-lock.yaml`: `packages:` 節の `<pkg>@<version>` (v6 は `/<pkg>@<version>`) の `resolution` の `integrity`
+- yarn berry の `yarn.lock` (`__metadata:` がある): `checksum` は tarball ではなく yarn のキャッシュ zip のハッシュなので、比べない
+
+`<pkg>@<version>` に当たるエントリが複数あれば (yarn v1 は range ごと、pnpm は peer 依存ごと、npm は入れ子ごと)、`sha512-` で始まる integrity をすべて計算値と文字列で比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。alias が同じ install パスと版を占めているときも `MISMATCH lockfile` になる。そのときも判定は「マージしない」のままで、コメントでは改ざんと断定せず、alias が占めていると書く。当たったエントリの `name` (yarn v1 はヘッダの `@npm:` の後ろ) で見分ける。
+
+exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は、lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json`、pnpm の lockfileVersion 5.x、当たったエントリのどれにも `sha512-` の integrity が無いとき (`sha1-` だけ、integrity の無いエントリ)、alias でしか入っていないパッケージ (pnpm を除く)、bundled dependency で起きる。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。exit 2 では tarball を registry の値とだけ比べたことをコメントの「Per-package details」に書く。判定は下げない。
 
 ## 差分
 
-差分は `diff -ruN "$OLD/src" "$NEW/src"`。`package.json` の `scripts` (preinstall / install / postinstall / prepare)、`bin`、`dependencies` の変化を見る。旧版と新版の `meta.json` で `.dist.attestations` (provenance) と `_npmUser` を比べ、旧版にあって新版に無い、または公開者が変わっていれば「条件付き」以下にする。
+差分は `diff -ruN "$OLD/src" "$NEW/src"`。`package.json` の `scripts` (preinstall / install / postinstall / prepare)、`bin`、`dependencies` の変化を見る。旧版と新版の `meta.json` で `.dist.attestations` (provenance) と `_npmUser` を比べる。provenance が旧版にあって新版に無ければ「条件付き」以下にする。公開者 (`_npmUser`) が変わっていても判定は下げず、コメントに書く (手順 6c の深読みの条件)。
 
 ## registry のメタ情報
 

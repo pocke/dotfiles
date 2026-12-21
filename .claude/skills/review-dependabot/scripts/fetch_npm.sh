@@ -11,12 +11,73 @@ URL=$(jq -r '.dist.tarball // empty' "$W/meta.json"); INTEG=$(jq -r '.dist.integ
 [ -n "$URL" ] && [ -n "$INTEG" ] || { echo "FETCH FAILED meta"; exit 3; }
 curl -fsSL --proto '=https' --max-filesize 104857600 -o "$W/pkg.tgz" "$URL" || { echo "FETCH FAILED tarball"; exit 3; }
 CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
-# 入れ子の node_modules にある版も拾うため、パスではなく版で引く
-LOCK=$(jq -r --arg k "node_modules/$PKG" --arg v "$VER" '[.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | .value.integrity] | first // empty' "$HL")
+lock_integrity_npm() {
+  jq -r --arg k "node_modules/$PKG" --arg v "$VER" '.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | .value.integrity // empty' "$HL" 2>/dev/null
+}
+
+# yarn v1: spec の名前は scope の後の最初の @ まで (alias の x@npm:y@r は x)
+lock_integrity_yarn1() {
+  PKG=$PKG VER=$VER awk '
+    function flush() { if (hit && ver == v && integ != "") print integ; hit = 0; ver = ""; integ = "" }
+    BEGIN { p = ENVIRON["PKG"]; v = ENVIRON["VER"] }
+    /^[^ #].*:$/ {
+      flush()
+      h = $0; sub(/:$/, "", h); n = split(h, specs, /, */)
+      for (i = 1; i <= n; i++) {
+        sp = specs[i]; gsub(/"/, "", sp)
+        at = index(substr(sp, 2), "@") + 1
+        if (at > 1 && substr(sp, 1, at - 1) == p) hit = 1
+      }
+      next
+    }
+    /^$/ { flush(); next }
+    /^  version / { ver = $2; gsub(/"/, "", ver); next }
+    /^  integrity / { integ = $2; next }
+    END { flush() }
+  ' "$HL"
+}
+
+# pnpm: packages: 節の <pkg>@<ver> (v9) または /<pkg>@<ver> (v6)。peer 依存の接尾辞 (...) は除く
+lock_integrity_pnpm() {
+  PKG=$PKG VER=$VER awk '
+    BEGIN { want = ENVIRON["PKG"] "@" ENVIRON["VER"] }
+    /^[^ #]/ { sec = $0; hit = 0; next }
+    sec != "packages:" { next }
+    /^  [^ ].*:$/ {
+      k = $0; sub(/^  /, "", k); sub(/:$/, "", k); gsub(/["'"'"']/, "", k)
+      sub(/^\//, "", k); sub(/\(.*$/, "", k)
+      hit = (k == want)
+      next
+    }
+    hit && /^    resolution:/ {
+      if (match($0, /integrity: *[^, }]+/)) {
+        i = substr($0, RSTART, RLENGTH); sub(/^integrity: */, "", i); gsub(/["'"'"']/, "", i)
+        print i
+      }
+    }
+  ' "$HL"
+}
+
 [ "$CALC" = "$INTEG" ] || { echo "MISMATCH registry"; exit 1; }
+LOCKS=""; NO_HASH_MSG="NOT FOUND in lockfile"
+if jq -e '.packages' "$HL" >/dev/null 2>&1; then
+  LOCKS=$(lock_integrity_npm)
+elif grep -q '^__metadata:' "$HL"; then
+  NO_HASH_MSG="NO TARBALL HASH in lockfile (yarn berry)"
+elif grep -q '^lockfileVersion:' "$HL"; then
+  LOCKS=$(lock_integrity_pnpm)
+else
+  LOCKS=$(lock_integrity_yarn1)
+fi
 NOT_FOUND=0
-if [ -z "$LOCK" ]; then echo "NOT FOUND in lockfile"; NOT_FOUND=1
-elif [ "$CALC" != "$LOCK" ]; then echo "MISMATCH lockfile"; exit 1; fi
+if ! grep -q '^sha512-' <<< "$LOCKS"; then
+  if [ -z "$LOCKS" ]; then echo "$NO_HASH_MSG"; else echo "NO COMPARABLE HASH in lockfile"; fi
+  NOT_FOUND=1
+else
+  while IFS= read -r l; do
+    case $l in sha512-*) [ "$l" = "$CALC" ] || { echo "MISMATCH lockfile"; exit 1; } ;; esac
+  done <<< "$LOCKS"
+fi
 
 bash "$HERE/safe_tar.sh" "$W/pkg.tgz" || exit 1
 mkdir "$W/src" || exit 1
