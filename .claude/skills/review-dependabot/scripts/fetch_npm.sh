@@ -15,7 +15,7 @@ CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
 #   I<TAB><integrity> / N (integrity 無し) / X (integrity が不正な値) / A<TAB><場所><TAB><実名>@<版> (<pkg> の install パスを別名で占める別パッケージ。npm alias)
 lock_integrity_npm() {
   jq -r --arg p "$PKG" --arg v "$VER" '
-    def ok: type == "string" and test("^[A-Za-z0-9@._~/+-]+$");
+    def ok: type == "string" and test("\\A[A-Za-z0-9@._~/+?-]+\\z");
     def safe: if ok then . else "(invalid)" end;
     .packages | to_entries[]
     | select(.value | type == "object")
@@ -36,7 +36,7 @@ lock_integrity_npm() {
 lock_integrity_yarn1() {
   PKG=$PKG VER=$VER awk '
     function name_of(s,   b, k) { b = (substr(s, 1, 1) == "@") ? 1 : 0; k = index(substr(s, b + 1), "@"); return k ? substr(s, 1, b + k - 1) : s }
-    function safe(s) { return (s ~ /^[A-Za-z0-9@._~\/+:^<>=|* -]+$/) ? s : "(invalid)" }
+    function safe(s) { return (s ~ /^[A-Za-z0-9@._~\/+:^<>=|*? -]+$/) ? s : "(invalid)" }
     function flush() {
       if (hit && ver == v) { if (integ == "") print "N"; else if (integ ~ /[\t\r]/) print "X"; else print "I\t" integ }
       if (alias != "") print "A\t" safe(alias) "\t" safe(real) "@" safe(ver)
@@ -89,6 +89,7 @@ lock_integrity_pnpm() {
   ' "$HL"
 }
 
+[ "$CALC" = "$INTEG" ] || { echo "MISMATCH registry"; exit 1; }
 LOCKS=""; NO_HASH_MSG="NOT FOUND in lockfile"
 if jq -e '.packages' "$HL" >/dev/null 2>&1; then
   LOCKS=$(lock_integrity_npm) || { echo "lockfile parse failed" >&2; exit 1; }
@@ -99,7 +100,6 @@ elif grep -q '^lockfileVersion:' "$HL"; then
 elif grep -q '^# yarn lockfile v1' "$HL"; then
   LOCKS=$(lock_integrity_yarn1)
 fi
-[ "$CALC" = "$INTEG" ] || { echo "MISMATCH registry"; exit 1; }
 
 # integrity は空白区切りで複数のトークンを持てる。ssri は最も強いアルゴリズムのどれか 1 つが一致すれば受け入れるので、sha512 は全部が計算値と一致していなければならない
 TOKEN_RE='^(sha1|sha256|sha384|sha512)-[A-Za-z0-9+/]+={0,2}$'
