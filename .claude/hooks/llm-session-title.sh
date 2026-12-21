@@ -12,10 +12,13 @@ if [ -n "${TITLE_HOOK_ACTIVE:-}" ]; then
   exit 0
 fi
 
-# headless 実行 (claude -p, SDK) では CLAUDE_CODE_ENTRYPOINT が sdk-* / local-agent になる
+# headless 実行 (claude -p, SDK) では CLAUDE_CODE_ENTRYPOINT が sdk-* / local-agent になる。
+# Remote Control (bridge) のセッションも sdk-cli になるが、CLAUDE_CODE_ENVIRONMENT_KIND=bridge が付くので通す
 case "${CLAUDE_CODE_ENTRYPOINT:-}" in
   sdk-* | local-agent)
-    exit 0
+    if [ "${CLAUDE_CODE_ENVIRONMENT_KIND:-}" != bridge ]; then
+      exit 0
+    fi
     ;;
 esac
 
@@ -87,7 +90,11 @@ done
 # --strict-mcp-config: MCP サーバの起動を省く
 # 子プロセスが stdout を握ったままだと本体がフックの終了を待つので、fd は全て切り離す
 (
-  title=$(TITLE_HOOK_ACTIVE=1 "${limit[@]}" claude -p \
+  # bridge セッションの接続先とトークンを、参照先の文面を読む子に渡さない
+  title=$(env -u CLAUDE_CODE_ENVIRONMENT_KIND -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_MESSAGING_TOKEN \
+    -u CLAUDE_CODE_BRIDGE_SESSION_ID -u CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID -u CLAUDE_CODE_BRIDGE_OWNER_ORG_UUID \
+    -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_CHILD_NOTES_DIR \
+    TITLE_HOOK_ACTIVE=1 "${limit[@]}" claude -p \
     --model sonnet \
     --no-session-persistence \
     --strict-mcp-config \
