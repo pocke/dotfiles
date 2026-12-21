@@ -82,15 +82,15 @@ bundler の PR のときは `$SK/references/bundler.md` を読む (`CHECKSUMS` �
 
 #### npm
 
-対象は `package-lock.json` のリポジトリ。`yarn.lock` / `pnpm-lock.yaml` は integrity の形式が違うので、その PR は「パッケージの中身を確認していない」扱いにする。
+対象は `package-lock.json`、yarn v1 の `yarn.lock`、`pnpm-lock.yaml`、yarn berry の `yarn.lock` のリポジトリ。lockfile の種類は `fetch_npm.sh` が中身から判定する (`.packages` を持つ JSON、`__metadata:` を持つ YAML、`lockfileVersion:` を持つ YAML、`# yarn lockfile v1` の順)。berry は `checksum` が tarball ではなく yarn のキャッシュ zip のハッシュで比べられないので、lockfile 側のハッシュは無いものとして exit 2 になる。exit 2 の扱いは `$SK/references/npm.md` の「照合」に従う。
 
 ```sh
 bash "$SK/scripts/fetch_npm.sh" <package> <version> "$L/head.lock" "$W"   # scoped は @scope/name のまま渡す
 ```
 
-`$W` は取得ごとに `mktemp -d` で作る空のディレクトリ。registry の `dist.integrity`、計算値、lockfile の `integrity` を照合し、`safe_tar.sh` を通して `$W/src/` に展開し (トップディレクトリは普通 `package/` だが、`node/` など別名のこともある)、`$W/meta.json` を残す。終了コードは 0 (一致)、1 (`MISMATCH registry` / `MISMATCH lockfile`、または `safe_tar.sh` / 展開の失敗)、2 (`NOT FOUND in lockfile`。registry の値とは一致しており、展開まで済んでいる)、3 (`FETCH FAILED meta` / `FETCH FAILED tarball`)、64 (呼び出しの誤り)。exit 1 は標準出力に `MISMATCH` が出ていればハッシュ不一致、出ていなければ標準エラーに理由が出た `safe_tar.sh` / 展開の失敗。
+`$W` は取得ごとに `mktemp -d` で作る空のディレクトリ。registry の `dist.integrity`、計算値、lockfile の `integrity` (yarn v1 は `integrity`、pnpm は `resolution` の `integrity`) を照合し、`safe_tar.sh` を通して `$W/src/` に展開し (トップディレクトリは普通 `package/` だが、`node/` など別名のこともある)、`$W/meta.json` を残す。終了コードは 0 (一致)、1 (`MISMATCH registry` / `MISMATCH lockfile`、または `safe_tar.sh` / 展開の失敗)、2 (`NOT FOUND in lockfile` または `NO TARBALL HASH in lockfile (yarn berry)`。lockfile 側のハッシュを取れなかっただけで、registry の値とは一致しており、展開まで済んでいる)、3 (`FETCH FAILED meta` / `FETCH FAILED tarball`)、64 (呼び出しの誤り)。exit 1 は標準出力に `MISMATCH` が出ていればハッシュ不一致、出ていなければ標準エラーに理由が出た `safe_tar.sh` / 展開の失敗。
 
-npm の PR のときは `$SK/references/npm.md` を読む (exit 2 の起きる条件、差分の見方、registry のメタ情報、外部情報の調査に使う値)。
+npm の PR のときは `$SK/references/npm.md` を読む (exit 2 のときの確認、差分の見方、registry のメタ情報、外部情報の調査に使う値)。
 
 #### github_actions
 
