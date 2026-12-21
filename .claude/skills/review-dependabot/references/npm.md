@@ -11,7 +11,7 @@
 - `pnpm-lock.yaml`: `packages:` 節の `<pkg>@<version>` (v6 は `/<pkg>@<version>`) の `resolution` の `integrity`
 - yarn berry の `yarn.lock` (`__metadata:` がある): `checksum` は tarball ではなく yarn のキャッシュ zip のハッシュなので、比べない
 
-`<pkg>@<version>` に当たるエントリが複数あるときは (yarn v1 は range ごとにブロックが分かれ、pnpm は peer 依存ごと、npm は入れ子ごとにエントリができる)、全部の integrity を計算値と比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。integrity は空白区切りで複数のトークンを持てるので、`sha512-` のトークンは全部が計算値と一致していなければ `MISMATCH lockfile` (exit 1) になる。`sha1-` / `sha256-` / `sha384-` のトークンは、`sha512-` があるとき無視する。`sha512-` が無いエントリ (`sha1-` のみ、integrity 無し) は比べられない。
+`<pkg>@<version>` に当たるエントリが複数あるときは (yarn v1 は range ごとにブロックが分かれ、pnpm は peer 依存ごと、npm は入れ子ごとにエントリができる。npm alias は `name` か spec の `@npm:` の後ろで実名を引く)、全部の integrity を計算値と比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。integrity は空白区切りで複数のトークンを持てるので、`sha512-` のトークンは全部が計算値と一致していなければ `MISMATCH lockfile` (exit 1) になる。`sha1-` / `sha256-` / `sha384-` のトークンは、`sha512-` があるとき無視する。`sha512-` / `sha1-` / `sha256-` / `sha384-` 以外のアルゴリズムのトークンも `MISMATCH lockfile` になる。`sha512-` が無いエントリ (`sha1-` のみ、integrity 無し) は比べられない。
 
 3 つが一致すれば、lockfile が指す tarball を確認できている。
 

@@ -13,8 +13,7 @@ curl -fsSL --proto '=https' --max-filesize 104857600 -o "$W/pkg.tgz" "$URL" || {
 CALC="sha512-$(openssl dgst -sha512 -binary "$W/pkg.tgz" | openssl base64 -A)"
 # 各 lock_integrity_* は、<pkg>@<ver> に当たったエントリごとに integrity を 1 行で出す (integrity が無いエントリは -)
 lock_integrity_npm() {
-  # 入れ子の node_modules にある版も拾うため、パスではなく版で引く
-  jq -r --arg k "node_modules/$PKG" --arg v "$VER" '.packages | to_entries[] | select((.key == $k or (.key | endswith("/" + $k))) and .value.version == $v) | (.value.integrity // "") | if . == "" then "-" else . end' "$HL" 2>/dev/null
+  jq -r --arg p "$PKG" --arg v "$VER" '.packages | to_entries[] | select((.value.name // (.key | sub("^.*node_modules/"; ""))) == $p and .value.version == $v) | (.value.integrity // "") | if . == "" then "-" else . end' "$HL" 2>/dev/null
 }
 
 # yarn v1: ヘッダ行 (a@^1, "b@^2":) の spec に <pkg>@<range> があり、version が一致するブロック
@@ -27,6 +26,7 @@ lock_integrity_yarn1() {
       h = $0; sub(/:$/, "", h); n = split(h, specs, /, */)
       for (i = 1; i <= n; i++) {
         sp = specs[i]; gsub(/"/, "", sp)
+        al = index(sp, "@npm:"); if (al > 1) sp = substr(sp, al + 5)
         at = 0
         for (j = length(sp); j > 1; j--) if (substr(sp, j, 1) == "@") { at = j; break }
         if (at > 1 && substr(sp, 1, at - 1) == p) hit = 1
@@ -55,8 +55,8 @@ lock_integrity_pnpm() {
       next
     }
     hit && /^    resolution:/ {
-      if (match($0, /integrity: *[^, }]+/)) {
-        i = substr($0, RSTART, RLENGTH); sub(/^integrity: */, "", i); gsub(/["'"'"']/, "", i)
+      if (match($0, /resolution: *\{ *integrity: *[^,}]+/)) {
+        i = substr($0, RSTART, RLENGTH); sub(/^resolution: *\{ *integrity: */, "", i); sub(/ +$/, "", i); gsub(/["'"'"']/, "", i)
         print (i == "" ? "-" : i); done = 1
       }
     }
