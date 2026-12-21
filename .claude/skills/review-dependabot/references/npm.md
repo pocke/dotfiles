@@ -38,10 +38,12 @@ npm の公開 registry は、同じ name@version を 2 度公開させない (un
 
 `LINK in lockfile: <場所> -> <resolved>` は、package-lock.json の `<pkg>` の install パスが `{"link": true, "resolved": "<path>"}` で、別のディレクトリを指しているときに出る (`link` が `true` / `false` / 無し以外の値 (文字列や数値など) のエントリは、npm が真偽で読むので、`node_modules/` 配下のどのエントリでも `MISMATCH lockfile`。`null` は無しと同じ)。package-lock.json だけで検出し、yarn と pnpm の `link:` は検出しない。`require('<pkg>')` は `<path>` のコードを読むが、`fetch_npm.sh` はそれを照合しない。親は次を行う。
 
-- `<resolved>` は lockfile のあるディレクトリからの相対パスなので、リポジトリのルートからのパスに直す。`<resolved>` が `?` か `(invalid)`、または `<場所>` が `(invalid)` のときは、head.lock の `<場所>` の周辺 (読めなければ head.lock 全体) を直接読む
-- ルートからのパスに直した `<resolved>` が、PR の head で中身を読める、このリポジトリ内のディレクトリであることを確かめる。`git ls-tree -r --full-tree <headRefOid> -- <dir>` で一覧を出し、`git show <headRefOid>:<dir>/<file>` で中身を読む。リポジトリの外を指す、head に無いなど、読めなければ「条件付き」以下にして理由を書く
-- 直す前の `<resolved>` が `node_modules/` で始まるなら、head.lock の `.packages["<直す前の resolved>"]` の `name` (無ければキーの最後の `node_modules/` より後ろ) と `version` で、alias の対象と同じく手順 3 の表の行にして `fetch_npm.sh` にかける
-- ハッシュの不一致は LINK より優先して exit 1 になる
+- `<resolved>` は lockfile のあるディレクトリからの相対パスなので、リポジトリのルートからのパスに直す。`<resolved>` が `?` か `(invalid)`、または `<場所>` が `(invalid)` のときは、head.lock の `<場所>` の周辺 (読めなければ head.lock 全体) を直接読んで確かめ、確かめられなければ「条件付き」以下にして理由を書く
+- 直す前の `<resolved>` が `node_modules/` で始まるときは、head.lock の `.packages["<直す前の resolved>"]` の `name` (無ければキーの最後の `node_modules/` より後ろ) と `version` を読み、alias の対象と同じく手順 3 の表の行にして `fetch_npm.sh` にかける。エントリが無い、`version` が無い、そのエントリも link のどれかなら「条件付き」以下にして理由を書く
+- それ以外は、ルートからのパスに直した `<resolved>` が、PR の head で中身を読める、このリポジトリ内のディレクトリであることを確かめる。`git ls-tree -r --full-tree <headRefOid> -- <dir>` でファイルの一覧を出し (出力が空ならそのディレクトリは head に無い)、出た各パスを `git show <headRefOid>:<出たパス>` で読む。リポジトリの外を指す、head に無いなど、読めなければ「条件付き」以下にして理由を書く
+- LINK があること自体と、`<場所>` がどのディレクトリを指しているかをコメントに書く。元の `<pkg>` の判定は、link があるだけでは下げない
+
+ハッシュの不一致は LINK より優先して exit 1 になる。
 
 ## 差分
 
