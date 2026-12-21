@@ -15,7 +15,7 @@
 
 3 つが一致すれば、lockfile が指す tarball を確認できている。
 
-exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は不一致ではない。lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json` (`.packages` が無い)、pnpm の lockfileVersion 5.x (キーが `/<pkg>/<version>`)、`sha1-` だけの integrity、integrity の無いエントリ、bundled dependency で起きる。`ALIAS in lockfile` も exit 2 で、ハッシュは取れていても別名で別パッケージが入っているので、下の ALIAS の扱いに従う。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。`ALIAS in lockfile` 以外の exit 2 では判定を下げず、次の 2 点を確かめる。
+exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は不一致ではない。lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json` (`.packages` が無い)、pnpm の lockfileVersion 5.x (キーが `/<pkg>/<version>`)、`sha1-` だけの integrity、integrity の無いエントリ、bundled dependency で起きる。`ALIAS in lockfile` も exit 2 で、ハッシュは取れていても別名で別パッケージが入っているので、下の ALIAS の扱いに従う。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。`ALIAS in lockfile` と `LINK in lockfile` 以外の exit 2 では判定を下げず、次の 2 点を確かめる。
 
 1. `<pkg>@<version>` に当たった lockfile のエントリすべてが、レビューした tarball を npm の公開 registry から取る形になっている
    - npm と yarn v1: `resolved` から `#` 以降を除いた URL が、`$W/meta.json` の `.dist.tarball` と一致する (yarn v1 の `registry.yarnpkg.com` は `registry.npmjs.org` に読み替える)。ホスト名だけ合っていても、同じホストの別パッケージの tarball を指せるので、ホストでは足りない
@@ -35,6 +35,8 @@ npm の公開 registry は、同じ name@version を 2 度公開させない (un
 - `<実名>` を `fetch_npm.sh` に渡すと、package-lock.json は `name` で、yarn v1 は `@npm:` の後ろで、その alias のエントリを照合する。外部情報の調査と手順 6 のスキャンも同じ行にかける
 - alias が `<pkg>` のどの install パスを占めているかをコメントに書く。alias があるだけでは、元の `<pkg>` の判定は下げない
 - pnpm と berry は alias を検出しない。pnpm の `packages:` のキーは実名で、このスクリプトは alias のエントリを区別しない
+
+`LINK in lockfile: <場所> -> <resolved>` は、package-lock.json の `<pkg>` の install パスが `{"link": true, "resolved": "<path>"}` で、別のディレクトリを指しているときに出る。`require('<pkg>')` は `<path>` のコードを読むが、`fetch_npm.sh` はそれを照合しない。親は `<resolved>` が、PR の差分を読めるこのリポジトリ内の workspace ディレクトリであることを確かめる。そうでなければ (リポジトリの外を指す、差分が見えないなど) alias の対象と同じく、そのディレクトリの中身を別の行として調べ、確かめられなければ判定を「条件付き」以下にして理由を書く。ハッシュの不一致は LINK より優先して exit 1 になる。
 
 ## 差分
 
