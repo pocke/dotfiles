@@ -6,16 +6,18 @@
 
 `fetch_npm.sh` は、registry の `dist.integrity`、取得した tarball から計算した値、lockfile の integrity の 3 つを比べる。lockfile の種類は中身で判定し、次の値を読む。
 
-- `package-lock.json`: `.packages` のうち、キーが `node_modules/<pkg>` (入れ子なら末尾が `/node_modules/<pkg>`) で `version` が一致するエントリの `integrity`
-- yarn v1 の `yarn.lock`: ヘッダ行の spec に `<pkg>@<range>` を含み、`version` が一致するブロックの `integrity`
+- `package-lock.json`: `.packages` のうち、実名 (`name` があればそれ、無ければキーの最後の `node_modules/` より後ろ) が `<pkg>` で `version` が一致するエントリの `integrity`
+- yarn v1 の `yarn.lock`: ヘッダ行の spec に `<pkg>@<range>` か `<alias>@npm:<pkg>@<range>` を含み、`version` が一致するブロックの `integrity`
 - `pnpm-lock.yaml`: `packages:` 節の `<pkg>@<version>` (v6 は `/<pkg>@<version>`) の `resolution` の `integrity`
 - yarn berry の `yarn.lock` (`__metadata:` がある): `checksum` は tarball ではなく yarn のキャッシュ zip のハッシュなので、比べない
 
-`<pkg>@<version>` に当たるエントリが複数あるときは (yarn v1 は range ごとにブロックが分かれ、pnpm は peer 依存ごと、npm は入れ子ごとにエントリができる。npm alias は `name` か spec の `@npm:` の後ろで実名を引く)、全部の integrity を計算値と比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。integrity は空白区切りで複数のトークンを持てるので、`sha512-` のトークンは全部が計算値と一致していなければ `MISMATCH lockfile` (exit 1) になる。`sha1-` / `sha256-` / `sha384-` のトークンは、`sha512-` があるとき無視する。`sha512-` / `sha1-` / `sha256-` / `sha384-` 以外のアルゴリズムのトークンも `MISMATCH lockfile` になる。`sha512-` が無いエントリ (`sha1-` のみ、integrity 無し) は比べられない。
+`<pkg>@<version>` に当たるエントリが複数あるときは (yarn v1 は range ごとにブロックが分かれ、pnpm は peer 依存ごと、npm は入れ子ごと、alias ごとにエントリができる)、全部の integrity を計算値と比べる。1 つでも違えば `MISMATCH lockfile` (exit 1)。integrity は空白区切りで複数のトークンを持てるので、`sha512-` のトークンは全部が計算値と一致していなければ `MISMATCH lockfile` (exit 1) になる。`sha1-` / `sha256-` / `sha384-` のトークンは、`sha512-` があるとき無視する。`sha512-` / `sha1-` / `sha256-` / `sha384-` 以外のアルゴリズムのトークンも `MISMATCH lockfile` になる。`sha512-` が無いエントリ (`sha1-` のみ、integrity 無し) は比べられない。
 
 3 つが一致すれば、lockfile が指す tarball を確認できている。
 
-exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は不一致ではない。lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json` (`.packages` が無い)、pnpm の lockfileVersion 5.x (キーが `/<pkg>/<version>`)、`sha1-` だけの integrity、integrity の無いエントリ、npm alias、bundled dependency で起きる。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。このとき判定は下げず、次の 2 点を確かめる。
+exit 2 (`NOT FOUND in lockfile`、`NO COMPARABLE HASH in lockfile`、`NO TARBALL HASH in lockfile (yarn berry)`) は不一致ではない。lockfile 側のハッシュを取れなかっただけで、registry の値と計算値は一致している。berry のほか、lockfileVersion 1 の `package-lock.json` (`.packages` が無い)、pnpm の lockfileVersion 5.x (キーが `/<pkg>/<version>`)、`sha1-` だけの integrity、integrity の無いエントリ、bundled dependency、`ALIAS in lockfile` (下記) で起きる。bundled dependency は親パッケージの tarball に入っているので、親の差分で読む。このとき判定は下げず、次の 2 点を確かめる。
+
+`ALIAS in lockfile: <場所> -> <実名>@<版>` は、`<pkg>` の install パス (package-lock.json は `node_modules/<pkg>`、yarn v1 は `<pkg>@npm:<実名>@<range>`) に、別名で別のパッケージが入っているときに出る。`require('<pkg>')` はそのパスのコードを読むので、レビューした `<pkg>` ではない。親は `<実名>@<版>` を手順 3 の表の別の行として加え、`fetch_npm.sh` と外部情報の調査と手順 6 のスキャンにかけ、alias が `<pkg>` のどの install パスを占めているかをコメントに書く。alias があるだけでは、元の `<pkg>` の判定は下げない。`<実名>` を `fetch_npm.sh` に渡すと、package-lock.json は `name` で、yarn v1 は `@npm:` の後ろで、その alias のエントリを照合する。pnpm と berry は alias を検出しない (pnpm のキーは実名で、alias は `importers` の specifier にしか現れない)。
 
 1. `<pkg>@<version>` に当たった lockfile のエントリすべてが、レビューした tarball を npm の公開 registry から取る形になっている
    - npm と yarn v1: `resolved` から `#` 以降を除いた URL が、`$W/meta.json` の `.dist.tarball` と一致する (yarn v1 の `registry.yarnpkg.com` は `registry.npmjs.org` に読み替える)。ホスト名だけ合っていても、同じホストの別パッケージの tarball を指せるので、ホストでは足りない
