@@ -149,7 +149,7 @@ bundler と npm は、`$SK/references/bundler.md` と `$SK/references/npm.md` �
 - 6 で公開から 72 時間未満。その時刻を過ぎてから再レビューするよう書く
 - 7 で owner / maintainer、provenance、公開者が変わった
 
-xz の事例のように、タグがあり、配布物にだけ混入があり、発覚まで 72 時間以上かかる攻撃はこの調査では見つからない。調べた内容はコメントの「Local run」に書く。advisory、issue、検索結果は ID と URL だけを書き、summary や title は引用しない。
+xz の事例のように、タグがあり、配布物にだけ混入があり、発覚まで 72 時間以上かかる攻撃はこの調査では見つからない。調べた内容はコメントの「Local run」に書く。advisory、issue、検索結果は、ID と URL に加えて summary や title を引用する。引用の仕方は「守ること」のパッケージ由来の文字列と同じ。
 
 ### 6. 差分スキャンと読む範囲の決定
 
@@ -316,7 +316,7 @@ Automated review by Claude. Head: `<headRefOid の先頭 7 文字>`. Packages: `
 
 ## Local run
 
-<実行したコマンド、終了コード、結果。「外部情報の調査」の結果 (ID と URL だけ)。実行しなかったなら理由>
+<実行したコマンド、終了コード、結果。「外部情報の調査」の結果 (ID、URL と、summary や title の引用)。実行しなかったなら理由>
 
 ## CI
 
