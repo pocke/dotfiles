@@ -65,7 +65,8 @@ incus/install.sh
 | `coi/config.toml` | `~/.coi/config.toml` |
 | `coi/profiles/my-dev/config.toml` | `~/.coi/profiles/my-dev/config.toml` |
 | `coi/profiles/my-dev/build.sh` | `~/.coi/profiles/my-dev/build.sh` |
-| `bin/claude-rc` | `~/bin/claude-rc` (実行権限付き。`claude remote-control` を起動する。ワークスペースの `git remote get-url origin` からプロジェクト名 (末尾の `.git` を除いたもの) が取れれば `--remote-control-session-name-prefix` に渡し、Remote Control のセッション名をプロジェクト名で始める。取れない、または英数字と `.` `_` `-` 以外を含むときは付けない。付けないときの prefix はコンテナのホスト名 (`coi-<hash>-<slot>`) になる) |
+| `bin/claude-rc` | `~/bin/claude-rc` (実行権限付き。`claude remote-control` を起動する。ワークスペースの `git remote get-url origin` からプロジェクト名 (末尾の `.git` を除いたもの) が取れれば `--remote-control-session-name-prefix` に渡し、Remote Control のセッション名をプロジェクト名で始める。取れない、または英数字と `.` `_` `-` 以外を含むときは付けない。付けないときは `coi-set-hostname` もホスト名を変えないので、prefix は `coi-<hash>-<slot>` になる。prefix が変えるのはセッション名だけで、マシン一覧にはホスト名が表示される) |
+| `bin/coi-set-hostname` | `~/bin/coi-set-hostname` (実行権限付き。`coi/config.toml` の `pre_launch` が tool の起動前に `/hostbin/coi-set-hostname` として実行する。コンテナのホスト名を `coi-<hash>-<slot>` から `<プロジェクト名>-<slot>` に変え、Remote Control のマシン一覧でプロジェクトが分かるようにする。プロジェクト名は claude-rc と同じ方法で取り、`.` と `_` は `-` に置き換え、全体を 63 文字に収める。プロジェクト名か slot が取れないときは何もしない。incus のインスタンス名は coi が `<prefix><hash>-<slot>` に固定しているので変えられず、コンテナ内のホスト名だけを `sudo hostname` で変える) |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` (`/dotfiles` はコンテナ内にだけあるので、中身の `@/dotfiles/...` はコンテナ内でだけ解決される) |
 | `bash/coi.bash` | `~/.bashrc.d/coi.bash` |
 | `systemd/coi-build.service` | `~/.config/systemd/user/coi-build.service` |

@@ -1,0 +1,19 @@
+#!/bin/sh
+project=$(git remote get-url origin 2>/dev/null | sed -e 's|/*$||' -e 's|.*[/:]||' -e 's|\.git$||')
+case $project in
+  ''|*[!A-Za-z0-9._-]*) exit 0 ;;
+esac
+# hostname コマンドは変更後の名前を返すので、元のインスタンス名は /etc/hostname から読む
+slot=$(sed -n 's/.*-\([0-9][0-9]*\)$/\1/p' /etc/hostname 2>/dev/null)
+[ -n "$slot" ] || exit 0
+
+project=$(printf '%s' "$project" | tr '._' '--')
+max=$((63 - ${#slot} - 1))
+project=$(printf '%s' "$project" | cut -c1-"$max" | sed -e 's/^-*//' -e 's/-*$//')
+[ -n "$project" ] || exit 0
+new="$project-$slot"
+
+grep -qE "^127\.0\.1\.1[[:space:]]+$new\$" /etc/hosts ||
+  echo "127.0.1.1 $new" | sudo -n tee -a /etc/hosts >/dev/null || exit 0
+sudo -n hostname "$new"
+exit 0
