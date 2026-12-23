@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebuild the coi images every morning (JST)
+
+[Timer]
+OnCalendar=*-*-* 04:45:00 Asia/Tokyo
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
