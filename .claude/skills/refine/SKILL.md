@@ -23,12 +23,12 @@ model: fable
    - 実装方針を確定させるために決める必要がある **論点** (= 決めるべき選択ポイント)。Yes/No か、択一で答えられる粒度に分解する。
 
 2. **論点を埋める前に、必要な調査を行う。** 実装前提となる調査はここで済ませる。調べれば分かることはユーザーへの質問にせず、調査で判明した事実を論点・推奨案の根拠にする。「何を refine するか」「結果をどこへ返すか」は呼び出し側が決めるが、refine に必要な情報の収集はこのスキルが共通して担う。
-   - **ソースコード**: 関連する実装・既存の挙動・制約を Grep / Read で確認する。その前に、次の 2 つを両方満たすときだけ `git fetch origin` と `git merge --ff-only origin/<default branch>` を実行し、作業ツリーを最新の default branch に揃える。満たさないときは fetch も merge もせず、今の作業ツリーを読む。
-     - worktree ではないメインの作業ツリーにいる (`git rev-parse --path-format=absolute --git-dir --git-common-dir` の 2 行が同じ)
-     - default branch にいる (`git branch --show-current` が default branch の名前)
+   - **ソースコード**: 関連する実装・既存の挙動・制約を Grep / Read で確認する。その前に、worktree ではないメインの作業ツリーにいる (`git rev-parse --path-format=absolute --git-dir --git-common-dir` の 2 行が同じ) ときは `git fetch origin` を実行し、さらに次の 2 つを両方満たすなら `git checkout --detach origin/<default branch>` で最新の default branch を checkout する。worktree の中にいるときや、2 つを満たさないときは、fetch や checkout をせず今の作業ツリーを読む。
+     - detached HEAD である (`git branch --show-current` が空)
+     - HEAD が default branch の過去のコミットである (`git merge-base --is-ancestor HEAD origin/<default branch>` が成功する)
    - **関連 Issue / PR**: `gh search issues` / `gh search prs` (または GitHub MCP) で本課題に関連しそうな Issue / PR を探し、その議論・決定・実装内容を踏まえて論点と推奨案を組み立てる。
    - **外部情報**: 仕様・ライブラリの挙動・一般的な設計判断など外部情報が必要なら WebSearch / WebFetch で調べる。
-   - **調査を含め、refine 中はソースコードを変更しない** (読み取り専用。上の merge は除く)。コードの変更は実装フェーズ (このスキルの外) で行う。
+   - **調査を含め、refine 中はソースコードを変更しない** (読み取り専用。上の checkout は除く)。コードの変更は実装フェーズ (このスキルの外) で行う。
 
 3. **各論点について、Claude 自身が答えを検討して埋める。** ユーザーに丸投げの質問を並べるのではなく、論点ごとに次をすべて行う:
    - 取りうる **選択肢** を列挙する (最低 2 つ。Yes/No 型なら「やる / やらない」)。
