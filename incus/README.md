@@ -65,9 +65,11 @@ incus/install.sh
 | `coi/config.toml` | `~/.coi/config.toml` |
 | `coi/profiles/my-dev/config.toml` | `~/.coi/profiles/my-dev/config.toml` |
 | `coi/profiles/my-dev/build.sh` | `~/.coi/profiles/my-dev/build.sh` |
-| `bin/claude-rc` | `~/bin/claude-rc` (実行権限付き) |
+| `bin/claude-rc` | `~/bin/claude-rc` (実行権限付き。`claude remote-control` を起動する。ワークスペースの `git remote get-url origin` からプロジェクト名 (末尾の `.git` を除いたもの) が取れれば `--remote-control-session-name-prefix` に渡し、Remote Control のセッション名をプロジェクト名で始める。取れない、または英数字と `.` `_` `-` 以外を含むときは付けない。付けないときの prefix はコンテナのホスト名 (`coi-<hash>-<slot>`) になる) |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` (`/dotfiles` はコンテナ内にだけあるので、中身の `@/dotfiles/...` はコンテナ内でだけ解決される) |
 | `bash/coi.bash` | `~/.bashrc.d/coi.bash` |
+| `systemd/coi-build.service` | `~/.config/systemd/user/coi-build.service` |
+| `systemd/coi-build.timer` | `~/.config/systemd/user/coi-build.timer` |
 
 `~/.bashrc` には `[ -f ~/.bashrc.d/coi.bash ] && . ~/.bashrc.d/coi.bash` を追記する (すでにあれば追記しない)。配置先がなければコピーし、同じ内容なら何もしない。違う内容のファイルや symlink があるときは `diff -u` を表示し、`y` と答えたときだけ上書きする。
 
@@ -82,7 +84,31 @@ coi build --profile my-dev
 
 1 つ目で coi の標準イメージ `coi-default` を作り、2 つ目で `coi-default` をベースに `my-dev-image` を作る (`coi/profiles/my-dev/build.sh` を実行する)。
 
-### 5. リポジトリごとにプロファイルを作る
+### 5. イメージを毎日ビルドし直す
+
+手順 3 で配置した systemd の user timer が、毎日日本時間の 4:45〜5:15 (`RandomizedDelaySec=30min` で散らす) に手順 4 のイメージをビルドし直す。マシンが止まっていて実行できなかった日は、次にマシンが起動したときに 1 回だけ実行する (`Persistent=true`)。ビルドが 2 時間で終わらなければ止める (`TimeoutStartSec=2h`)。
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now coi-build.timer
+sudo loginctl enable-linger "$USER"
+```
+
+`loginctl enable-linger` は、ログアウト中も user timer を動かすために要る。
+
+`coi-build.service` は次の順に実行する。順番を逆にすると、my-dev-image が古い coi-default をベースに作られる。
+
+1. `coi build --force` で coi-default を作り直す
+2. `coi build --profile my-dev --force` で my-dev-image を作り直す
+3. `coi image cleanup coi-default- --keep 3` と `coi image cleanup my-dev-image- --keep 3` で、ビルドのたびに残る `<alias>-YYYYMMDD-HHMMSS` の版付き alias が付いたイメージを、新しい順に 3 個 (今の版と戻せる版 2 つ) だけ残して削除する。1 個が 1.1〜1.3GiB あるので、毎日ビルドすると溜まる
+
+作り直したイメージが使われるのは、新しく作るコンテナだけ。`persistent = true` のコンテナは使い回されるので、作り直すまで古いイメージのままになる。
+
+毎日のビルドで新しくなるのは claude や gh extension などで、ベースの Ubuntu のパッケージは `build.sh` が upgrade しないので更新されない。
+
+unit ファイルを書き換えて `incus/install.sh` で配置し直したら、`systemctl --user daemon-reload` を実行する。ビルドの状況は `systemctl --user list-timers coi-build.timer` と `journalctl --user -u coi-build.service` で見る。
+
+### 6. リポジトリごとにプロファイルを作る
 
 作業したいリポジトリのディレクトリで次を実行する。
 

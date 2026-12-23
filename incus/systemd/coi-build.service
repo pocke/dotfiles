@@ -1,0 +1,11 @@
+[Unit]
+Description=Rebuild the coi base image and the my-dev image
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h
+TimeoutStartSec=2h
+ExecStart=/usr/local/bin/coi build --force
+ExecStart=/usr/local/bin/coi build --profile my-dev --force
+ExecStart=/usr/local/bin/coi image cleanup coi-default- --keep 3
+ExecStart=/usr/local/bin/coi image cleanup my-dev-image- --keep 3
