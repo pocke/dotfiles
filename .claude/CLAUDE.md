@@ -153,7 +153,7 @@ sub agent に渡すプロンプトには次を書く:
 1. リポジトリの CLAUDE.md、CONTRIBUTING.md などに worktree の使い方や作業場所の案内があれば、それに従う
 2. 案内が無ければ、リポジトリにコミットする変更 (既存ファイルの編集、ファイルの追加・削除) を伴う作業は、常に `git worktree add` で作った worktree の中で行う。作業を始めた時点の作業ツリー (今のブランチと未コミットの変更) には手を付けない
 
-worktree はリポジトリの外、`~/worktrees/<リポジトリ名>/<ブランチ名の / を - に置き換えた名前>` に作る。作業が終わっても、ユーザーに頼まれるまで `git worktree remove` しない。
+worktree はリポジトリ直下の `.claude/worktrees/<名前>` に作る。Claude Code の EnterWorktree ツールが worktree を作る場所と同じ。作業が終わっても、ユーザーに頼まれるまで `git worktree remove` しない。
 
 新しい作業の worktree は、default branch を `git fetch origin <default branch>` で取り直し、`origin/<default branch>` から topic branch を切って作る。今のブランチにあるコミットは引き継がない。skill が起点のブランチを指定する場合 (gh-stack で stack に積むときなど) は skill に従う。
 
