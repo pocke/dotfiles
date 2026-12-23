@@ -114,7 +114,7 @@ sub agent の担当は、実装から始まってコミット・self-review skil
 
 sub agent に渡すプロンプトには次を書く:
 
-- 作業する worktree のパスと、そのブランチ名 (「worktree での作業」)。sub agent にはその worktree の中だけで作業させる
+- 作業する worktree の絶対パスと、そのブランチ名 (「Git の扱い」の「worktree での作業」)。sub agent にはその worktree の中だけで作業させる
 - 変更するファイルのパスと、そこで何をするか
 - 採用する実装方針。検討して退けた案があれば、それも理由付きで書く (sub agent が勝手に別の案を選ばないようにするため)。ユーザーが理由を述べずに退けた案は、理由を聞いていないと書く
 - 完了条件 (通すべきテスト、実行して結果を確認するコマンド)
@@ -151,9 +151,15 @@ sub agent に渡すプロンプトには次を書く:
 依頼に作業場所の指定が無いときは、次の順で作業場所を決める。
 
 1. リポジトリの CLAUDE.md、CONTRIBUTING.md などに worktree の使い方や作業場所の案内があれば、それに従う
-2. 案内が無ければ、コミットされたファイルの変更を伴う作業は、常に `git worktree add` で作った worktree の中で行う。作業を始めた時点のチェックアウト (今のブランチと未コミットの変更) には手を付けない
+2. 案内が無ければ、リポジトリにコミットする変更 (既存ファイルの編集、ファイルの追加・削除) を伴う作業は、常に `git worktree add` で作った worktree の中で行う。作業を始めた時点の作業ツリー (今のブランチと未コミットの変更) には手を付けない
 
-新しい作業の worktree は、default branch を `git fetch origin <default branch>` で取り直し、`origin/<default branch>` から topic branch を切って作る。今のブランチにあるコミットは引き継がない。作成済みの PR への push のように既存のブランチの続きをするときは、そのブランチを `git worktree add <path> <branch>` で checkout する。そのブランチが作業を始めた時点のチェックアウトで既に checkout されているなら、git は別の worktree への checkout を拒むので、そのチェックアウトで作業する。
+worktree はリポジトリの外、`~/worktrees/<リポジトリ名>/<ブランチ名の / を - に置き換えた名前>` に作る。作業が終わっても、ユーザーに頼まれるまで `git worktree remove` しない。
+
+新しい作業の worktree は、default branch を `git fetch origin <default branch>` で取り直し、`origin/<default branch>` から topic branch を切って作る。今のブランチにあるコミットは引き継がない。skill が起点のブランチを指定する場合 (gh-stack で stack に積むときなど) は skill に従う。
+
+作成済みの PR への push のように既存のブランチの続きをするときは、`git fetch origin <branch>` で取り直してから、そのブランチを `git worktree add <path> <branch>` で checkout する。git は 1 つのブランチを 2 つの worktree に checkout させないので、そのブランチが既にどこかの worktree (作業を始めた時点の作業ツリーを含む) で checkout されているなら、その worktree で作業する。それが作業を始めた時点の作業ツリーで、未コミットの変更があるなら、作業を始める前にユーザーに確かめる。依頼が新しい作業か既存のブランチの続きかを依頼文から決められないときも、ユーザーに確かめる。
+
+worktree を作った直後は、README などに書かれたセットアップの手順 (依存のインストールなど) をその worktree で実行してから作業を始める。sub agent (実装担当も、skill が起動するレビュアーも) を起動するときは、worktree の絶対パスをプロンプトに書き、その中で作業させる。
 
 ## 判断の理由を書くとき
 
