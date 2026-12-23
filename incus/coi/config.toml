@@ -17,7 +17,7 @@ pre_launch = ['''f=~/.claude.json; [ -s "$f" ] || echo '{}' > "$f"; jq --arg p "
 binary = "/hostbin/claude-rc"
 
 [security]
-protected_paths = [".git/hooks", ".git/config", ".git/config.worktree", ".git/info/attributes", ".husky", ".vscode", ".coi"]
+protected_paths = [".git/hooks", ".husky", ".vscode", ".coi"]
 
 [git]
 name  = "Masataka Pocke Kuwabara"
