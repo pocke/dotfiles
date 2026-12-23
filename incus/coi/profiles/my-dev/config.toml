@@ -1,0 +1,7 @@
+[container]
+image = "my-dev-image"
+persistent = true
+
+[container.build]
+base = "coi-default"
+script = "build.sh"

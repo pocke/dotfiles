@@ -1,0 +1,25 @@
+[defaults]
+profile = "my-dev"
+
+[[mounts.default]]
+host = "/home/pocke/dotfiles"
+container = "/dotfiles"
+readonly = true
+
+[[mounts.default]]
+host = "/home/pocke/bin"
+container = "/hostbin"
+readonly = true
+
+[tool]
+permission_mode = "interactive"
+pre_launch = ['''f=~/.claude.json; [ -s "$f" ] || echo '{}' > "$f"; jq --arg p "$PWD" '.remoteDialogSeen = true | .projects[$p] += {hasTrustDialogAccepted: true, remoteControlSpawnMode: "same-dir"}' "$f" > "$f.tmp" && mv "$f.tmp" "$f"''']
+binary = "/hostbin/claude-rc"
+
+[security]
+protected_paths = [".git/hooks", ".git/config", ".git/config.worktree", ".git/info/attributes", ".husky", ".vscode", ".coi"]
+
+[git]
+name  = "Masataka Pocke Kuwabara"
+email = "kuwabara@pocke.me"
+
