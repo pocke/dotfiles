@@ -157,7 +157,7 @@ worktree はリポジトリの外、`~/worktrees/<リポジトリ名>/<ブラン
 
 新しい作業の worktree は、default branch を `git fetch origin <default branch>` で取り直し、`origin/<default branch>` から topic branch を切って作る。今のブランチにあるコミットは引き継がない。skill が起点のブランチを指定する場合 (gh-stack で stack に積むときなど) は skill に従う。
 
-作成済みの PR への push のように既存のブランチの続きをするときは、そのブランチを `git worktree add <path> <branch>` で checkout する。git は 1 つのブランチを 2 つの worktree に checkout させないので、そのブランチが既にどこかの worktree (作業を始めた時点の作業ツリーを含む) で checkout されているなら、その worktree で作業する。それが作業を始めた時点の作業ツリーで、未コミットの変更があるなら、作業を始める前にユーザーに確かめる。作業する worktree が決まったら、`git fetch origin <branch>` の後にその worktree で `git merge --ff-only origin/<branch>` を実行し、ローカルのブランチを origin に揃える。`git fetch` だけでは `origin/<branch>` しか進まず、ローカルのブランチは古いまま残る。fast-forward できないときはユーザーに確かめる。依頼が新しい作業か既存のブランチの続きかを依頼文から決められないときも、ユーザーに確かめる。
+作成済みの PR への push のように既存のブランチの続きをするときは、まず `git fetch origin <branch>` を実行し、そのブランチを `git worktree add <path> <branch>` で checkout する。git は 1 つのブランチを 2 つの worktree に checkout させないので、そのブランチが既にどこかの worktree (作業を始めた時点の作業ツリーを含む) で checkout されているなら、その worktree で作業する。それが作業を始めた時点の作業ツリーで、未コミットの変更があるなら、作業を始める前にユーザーに確かめる。作業する worktree が決まったら、その worktree で `git merge --ff-only origin/<branch>` を実行し、ローカルのブランチを origin に揃える。`git fetch` だけでは `origin/<branch>` しか進まず、ローカルのブランチは古いまま残る。fast-forward できないときはユーザーに確かめる。依頼が新しい作業か既存のブランチの続きかを依頼文から決められないときも、ユーザーに確かめる。
 
 worktree を作った直後は、README などに書かれたセットアップの手順 (依存のインストールなど) をその worktree で実行してから作業を始める。sub agent (実装担当も、skill が起動するレビュアーも) を起動するときは、worktree の絶対パスをプロンプトに書き、その中で作業させる。
 
