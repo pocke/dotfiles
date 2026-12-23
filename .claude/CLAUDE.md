@@ -114,7 +114,6 @@ sub agent の担当は、実装から始まってコミット・self-review skil
 
 sub agent に渡すプロンプトには次を書く:
 
-- 作業する worktree の絶対パスと、そのブランチ名 (「Git の扱い」の「worktree での作業」)。sub agent にはその worktree の中だけで作業させる
 - 変更するファイルのパスと、そこで何をするか
 - 採用する実装方針。検討して退けた案があれば、それも理由付きで書く (sub agent が勝手に別の案を選ばないようにするため)。ユーザーが理由を述べずに退けた案は、理由を聞いていないと書く
 - 完了条件 (通すべきテスト、実行して結果を確認するコマンド)
@@ -151,15 +150,11 @@ sub agent に渡すプロンプトには次を書く:
 依頼に作業場所の指定が無いときは、次の順で作業場所を決める。
 
 1. リポジトリの CLAUDE.md、CONTRIBUTING.md などに worktree の使い方や作業場所の案内があれば、それに従う
-2. 案内が無ければ、リポジトリにコミットする変更 (既存ファイルの編集、ファイルの追加・削除) を伴う作業は、常に `git worktree add` で作った worktree の中で行う。作業を始めた時点の作業ツリー (今のブランチと未コミットの変更) には手を付けない
+2. 案内が無ければ、リポジトリにコミットする変更 (既存ファイルの編集、ファイルの追加・削除) を伴う作業は、常に EnterWorktree ツールで worktree に入ってから行う。作業を始めた時点の作業ツリー (今のブランチと未コミットの変更) には手を付けない (既存のブランチの続きをするときの例外は下に書く)
 
-worktree はリポジトリ直下の `.claude/worktrees/<名前>` に作る。Claude Code の EnterWorktree ツールが worktree を作る場所と同じ。作業が終わっても、ユーザーに頼まれるまで `git worktree remove` しない。
+EnterWorktree で入った後の起点のブランチは、skill が指定する場合 (gh-stack で stack に積むときなど) は skill の手順に従う。
 
-新しい作業の worktree は、default branch を `git fetch origin <default branch>` で取り直し、`origin/<default branch>` から topic branch を切って作る。今のブランチにあるコミットは引き継がない。skill が起点のブランチを指定する場合 (gh-stack で stack に積むときなど) は skill に従う。
-
-作成済みの PR への push のように既存のブランチの続きをするときは、まず `git fetch origin <branch>` を実行し、そのブランチを `git worktree add <path> <branch>` で checkout する。git は 1 つのブランチを 2 つの worktree に checkout させないので、そのブランチが既にどこかの worktree (作業を始めた時点の作業ツリーを含む) で checkout されているなら、その worktree で作業する。それが作業を始めた時点の作業ツリーで、未コミットの変更があるなら、作業を始める前にユーザーに確かめる。作業する worktree が決まったら、その worktree で `git merge --ff-only origin/<branch>` を実行し、ローカルのブランチを origin に揃える。`git fetch` だけでは `origin/<branch>` しか進まず、ローカルのブランチは古いまま残る。fast-forward できないときはユーザーに確かめる。依頼が新しい作業か既存のブランチの続きかを依頼文から決められないときも、ユーザーに確かめる。
-
-worktree を作った直後は、README などに書かれたセットアップの手順 (依存のインストールなど) をその worktree で実行してから作業を始める。sub agent (実装担当も、skill が起動するレビュアーも) を起動するときは、worktree の絶対パスをプロンプトに書き、その中で作業させる。
+作成済みの PR への push のように既存のブランチの続きをするときは、`git fetch origin <branch>` の後に `git worktree add <メインの作業ツリー>/.claude/worktrees/<名前> <branch>` で checkout し (`git worktree list` の先頭がメインの作業ツリー)、EnterWorktree の `path` でその worktree に入る。git は 1 つのブランチを 2 つの worktree に checkout させないので、そのブランチが既にどこかの worktree で checkout されているなら、その worktree に `path` で入る (作業を始めた時点の作業ツリーなら worktree を作らずそこで作業する)。入る worktree に未コミットの変更があるとき、`path` で入れないときは、作業を始める前にユーザーに確かめる。作業する場所が決まったら `git merge --ff-only origin/<branch>` でローカルのブランチを origin に揃え、fast-forward できないときはユーザーに確かめる。新しい作業か既存のブランチの続きかを依頼文から決められないときも、ユーザーに確かめる。
 
 ## 判断の理由を書くとき
 
