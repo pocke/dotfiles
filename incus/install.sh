@@ -32,6 +32,7 @@ place "$src/coi/config.toml" "$HOME/.coi/config.toml"
 place "$src/coi/profiles/my-dev/config.toml" "$HOME/.coi/profiles/my-dev/config.toml"
 place "$src/coi/profiles/my-dev/build.sh" "$HOME/.coi/profiles/my-dev/build.sh"
 place "$src/bin/claude-rc" "$HOME/bin/claude-rc" 755
+place "$src/bin/coi-set-hostname" "$HOME/bin/coi-set-hostname" 755
 place "$src/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
 place "$src/bash/coi.bash" "$HOME/.bashrc.d/coi.bash"
 place "$src/systemd/coi-build.service" "$HOME/.config/systemd/user/coi-build.service"

@@ -13,7 +13,7 @@ readonly = true
 
 [tool]
 permission_mode = "interactive"
-pre_launch = ['''f=~/.claude.json; [ -s "$f" ] || echo '{}' > "$f"; jq --arg p "$PWD" '.remoteDialogSeen = true | .projects[$p] += {hasTrustDialogAccepted: true, remoteControlSpawnMode: "same-dir"}' "$f" > "$f.tmp" && mv "$f.tmp" "$f"''']
+pre_launch = ['''f=~/.claude.json; [ -s "$f" ] || echo '{}' > "$f"; jq --arg p "$PWD" '.remoteDialogSeen = true | .projects[$p] += {hasTrustDialogAccepted: true, remoteControlSpawnMode: "same-dir"}' "$f" > "$f.tmp" && mv "$f.tmp" "$f"''', '/hostbin/coi-set-hostname']
 binary = "/hostbin/claude-rc"
 
 [security]
