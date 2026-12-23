@@ -65,7 +65,7 @@ incus/install.sh
 | `coi/config.toml` | `~/.coi/config.toml` |
 | `coi/profiles/my-dev/config.toml` | `~/.coi/profiles/my-dev/config.toml` |
 | `coi/profiles/my-dev/build.sh` | `~/.coi/profiles/my-dev/build.sh` |
-| `bin/claude-rc` | `~/bin/claude-rc` (実行権限付き) |
+| `bin/claude-rc` | `~/bin/claude-rc` (実行権限付き。`claude remote-control` を起動する。ワークスペースの `git remote get-url origin` からプロジェクト名 (末尾の `.git` を除いたもの) が取れれば `--remote-control-session-name-prefix` に渡し、Remote Control のセッション名をプロジェクト名で始める。取れない、または英数字と `.` `_` `-` 以外を含むときは付けない。付けないときの prefix はコンテナのホスト名 (`coi-<hash>-<slot>`) になる) |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` (`/dotfiles` はコンテナ内にだけあるので、中身の `@/dotfiles/...` はコンテナ内でだけ解決される) |
 | `bash/coi.bash` | `~/.bashrc.d/coi.bash` |
 | `systemd/coi-build.service` | `~/.config/systemd/user/coi-build.service` |
