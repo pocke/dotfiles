@@ -145,6 +145,17 @@ sub agent に渡すプロンプトには次を書く:
 
 `master`, `main`, `develop`, `release` へは push しないで。リポジトリの default branch がこれ以外の名前ならそれも同じ。push 先がこれらのブランチになるなら、実行する前に必ず確認を取って。topic branch を push して PR を作る形にする。
 
+### worktree での作業
+
+依頼に作業場所の指定が無いときは、次の順で作業場所を決める。
+
+1. リポジトリの CLAUDE.md、CONTRIBUTING.md などに worktree の使い方や作業場所の案内があれば、それに従う
+2. 案内が無ければ、リポジトリにコミットする変更 (既存ファイルの編集、ファイルの追加・削除) を伴う作業は、常に EnterWorktree ツールで worktree に入ってから行う。作業を始めた時点の作業ツリー (今のブランチと未コミットの変更) には手を付けない (既存のブランチの続きをするときの例外は下に書く)
+
+EnterWorktree で入った後の起点のブランチは、skill が指定する場合 (gh-stack で stack に積むときなど) は skill の手順に従う。
+
+作成済みの PR への push のように既存のブランチの続きをするときは、`git fetch origin <branch>` の後に `git worktree add <メインの作業ツリー>/.claude/worktrees/<名前> <branch>` で checkout し (`git worktree list` の先頭がメインの作業ツリー)、EnterWorktree の `path` でその worktree に入る。git は 1 つのブランチを 2 つの worktree に checkout させないので、そのブランチが既にどこかの worktree で checkout されているなら、その worktree に `path` で入る (作業を始めた時点の作業ツリーなら worktree を作らずそこで作業する)。入る worktree に未コミットの変更があるとき、`path` で入れないときは、作業を始める前にユーザーに確かめる。作業する場所が決まったら `git merge --ff-only origin/<branch>` でローカルのブランチを origin に揃え、fast-forward できないときはユーザーに確かめる。新しい作業か既存のブランチの続きかを依頼文から決められないときも、ユーザーに確かめる。
+
 ## 判断の理由を書くとき
 
 Issue と PR の本文・コメント・レビュー、コミットメッセージ、ドキュメント、ユーザーとして送るメールやチャットは、ユーザーの名前で他人が読む。読み手はそこに書かれた判断と理由を、ユーザーのものとして受け取る。
