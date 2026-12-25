@@ -1,0 +1,10 @@
+[Unit]
+Description=Update dotfiles every 30 minutes
+
+[Timer]
+OnCalendar=*:00/30
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target
