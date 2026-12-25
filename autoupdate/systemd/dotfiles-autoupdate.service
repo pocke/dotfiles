@@ -1,0 +1,7 @@
+[Unit]
+Description=Fetch dotfiles and move to the latest origin/master
+
+[Service]
+Type=oneshot
+TimeoutStartSec=5min
+ExecStart=%h/.local/libexec/dotfiles-autoupdate/dotfiles-autoupdate.sh @REPO_PATH@
