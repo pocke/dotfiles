@@ -28,6 +28,7 @@ powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\pocke\dotfi
 
 以降は WSL 側で `git pull` するだけ。symlink は実体ファイルを指しているので、
 内容が更新されれば Windows 側でもそのまま反映される。
+`git pull` を自動にするには WSL 側に [autoupdate](../autoupdate/README.md) を入れる。
 
 `%USERPROFILE%` 配下に同名の実ファイルが既にある場合は、上書きせず警告してスキップ
 する。共有したいときは手動で退避してから再実行する。
