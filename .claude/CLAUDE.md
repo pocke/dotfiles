@@ -145,6 +145,15 @@ sub agent に渡すプロンプトには次を書く:
 
 `master`, `main`, `develop`, `release` へは push しないで。リポジトリの default branch がこれ以外の名前ならそれも同じ。push 先がこれらのブランチになるなら、実行する前に必ず確認を取って。topic branch を push して PR を作る形にする。
 
+### default branch はローカルに作らない
+
+default branch (`master`, `main` など) のローカルブランチは作らず、`origin/<default branch>` を detached HEAD で使う。`origin/<default branch>` は `git fetch` だけで最新になり、ローカルの default branch が無ければそこへ誤って push することも減る。依頼、リポジトリの案内、skill の手順で別の指定があればそれに従う。
+
+- 最新の状態を見るときは `git fetch origin <default branch>` の後に `origin/<default branch>` を参照する。checkout が要るなら `git switch --detach origin/<default branch>` を使う
+- 新しいブランチの起点も `origin/<default branch>` にする (`git switch --no-track -c <topic> origin/<default branch>`)。ローカルの default branch を起点にしない。`--no-track` を付けないと upstream が `origin/<default branch>` になり、引数なしの `git pull` が default branch を取り込む。push するときは `git push -u origin <topic>` で topic branch を upstream にする
+- 手元に既にあるローカルの default branch は、依頼が無い限り削除しない
+- worktree で作業する運用のリポジトリでは、メインの作業ツリーは `origin/<default branch>` を detached HEAD で checkout した状態にしておき、ローカルの default branch は checkout しない。detached HEAD では引数なしの `git pull` が使えないので、更新は `git fetch origin <default branch>` の後に `git switch --detach origin/<default branch>` で行う。この switch は、メインの作業ツリーに未コミットの変更が無く、`git merge-base --is-ancestor HEAD origin/<default branch>` が成功する (HEAD に origin に無いコミットが無い) ときだけ実行する。満たさないときは動かさず、ユーザーに確かめる
+
 ### worktree での作業
 
 依頼に作業場所の指定が無いときは、次の順で作業場所を決める。
